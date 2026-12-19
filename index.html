@@ -130,6 +130,7 @@ input[type=checkbox]{width:auto;margin-top:6px}textarea{line-height:1.8}
 .dline .dn{display:flex;align-items:center;gap:6px}.dline .dot{width:9px;height:9px;border-radius:50%;background:var(--dc);flex:none}
 .dline .dv{text-align:end;white-space:nowrap}.dline .dv small{display:block;color:var(--muted);font-size:12px}
 .dline.zero{color:var(--muted)}
+.cr{color:var(--ok);font-weight:700}.sub{margin:14px 0 2px;font-size:14px;color:var(--muted)}
 .prow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line);cursor:pointer}.prow:last-child{border-bottom:0}
 .prow .dot{width:9px;height:9px;border-radius:50%;background:var(--dc);flex:none}.prow .pn{flex:1;min-width:0;font-size:14.5px}.prow small{color:var(--muted)}
 </style>
@@ -221,10 +222,21 @@ function tzLabel(tz) { for (var i = 0; i < COMMON_TZ.length; i++) if (COMMON_TZ[
 function tzShort(tz) { return tzLabel(tz).split(' ')[0]; }
 function linkHref(l) { l = (l || '').trim(); if (!l) return ''; if (/^https?:\/\//i.test(l)) return l; if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(l)) return 'https://' + l; return ''; }
 function curName(c) { return L.curInfo(c).name; }
-function balanceText(b) {
-  return Object.keys(b || {}).filter(function (k) { return b[k] !== 0; }).map(function (k) {
-    return b[k] > 0 ? 'مانده ' + L.fmtCur(b[k], k) : 'اضافه‌پرداخت ' + L.fmtCur(-b[k], k);
-  }).join('، ');
+function accounts() { return L.clientAccounts(S.invoices, S.payments); }
+// acc: {ارز: {due, credit}} — خروجی HTML
+function balanceText(acc) {
+  var out = [];
+  Object.keys(acc || {}).forEach(function (k) {
+    if (acc[k].due) out.push('مانده ' + L.fmtCur(acc[k].due, k));
+    if (acc[k].credit) out.push('<span class="cr">بستانکار ' + L.fmtCur(acc[k].credit, k) + '</span>');
+  });
+  return out.join('، ');
+}
+function storePayments(list) {
+  (list || []).forEach(function (n) {
+    var o = find(S.payments, n.id);
+    if (o) { Object.keys(o).forEach(function (k) { delete o[k]; }); Object.assign(o, n); } else S.payments.push(n);
+  });
 }
 function fxText(v) { return v ? money(Math.abs(v)) + (v > 0 ? ' سود' : ' زیان') : '۰'; }
 function lastRate(cur) { return (S.settings.lastRates || {})[cur] || 0; }
@@ -447,13 +459,13 @@ function incToggle() {
 function viewIncome() {
   if (S.incMode === 'due') return viewDue();
   var r = incomeRange(), inc = L.incomeSummary(S.sessions, r.from, r.to), mode = S.incMode;
-  var rec = L.receivedSummary(S.payments, r.from, r.to), bal = L.clientBalances(S.invoices, S.payments);
+  var rec = L.receivedSummary(S.payments, r.from, r.to), bal = accounts();
   var nav = { day: ['روز قبل', 'امروز', 'روز بعد'], week: ['هفته‌ی قبل', 'این هفته', 'هفته‌ی بعد'], month: ['ماه قبل', 'این ماه', 'ماه بعد'] }[mode];
   var h = incToggle() +
     '<div class="weeknav"><button class="btn ghost sm" data-act="inc-nav" data-d="-1">' + nav[0] + '</button><button class="btn ghost sm" data-act="inc-nav" data-d="0">' + nav[1] + '</button><button class="btn ghost sm" data-act="inc-nav" data-d="1">' + nav[2] + '</button></div>' +
     '<div class="tiles" style="margin-top:10px">' +
     '<div class="tile big"><small>درآمد کسب‌شده (تومانِ تعرفه)</small><b>' + money(inc.earned) + '</b> <em>تومان</em><small>' + L.numWords(inc.earned) + ' تومان</small></div>' +
-    '<div class="tile big"><small>درآمد دریافتی (تومانِ نرخ روز دریافت)</small><b>' + money(rec.total) + '</b> <em>تومان، ' + fa(rec.count) + ' پرداخت</em></div>' +
+    '<div class="tile big"><small>درآمد دریافتی (تومانِ نرخ روز دریافت)</small><b>' + money(rec.total) + '</b> <em>تومان، ' + fa(rec.count) + ' دریافت' + (rec.refunds ? '، ' + fa(rec.refunds) + ' بازگشت اعتبار' : '') + '</em><small>پیش‌پرداخت در روز واریز حساب می‌شود.</small></div>' +
     '<div class="tile"><small>جلسه‌ی برگزارشده</small><b>' + fa(inc.held) + '</b> <em>، ' + fa(inc.minutes) + ' دقیقه</em></div>' +
     '<div class="tile"><small>لغو/غیبت پولی</small><b>' + fa(inc.chargedAbs) + '</b> <em>، رایگان: ' + fa(inc.freeAbs) + '</em></div>' +
     '<div class="tile"><small>گذشته و بی‌وضعیت</small><b>' + fa(inc.pending) + '</b> <em>، ' + money(inc.pendingAmount) + '</em></div>' +
@@ -484,12 +496,12 @@ function viewIncome() {
 }
 function viewClients() {
   var act = S.clients.filter(function (c) { return !c.archived; }), arch = S.clients.filter(function (c) { return c.archived; });
-  var m = L.toJalali(today()), mr = L.jMonthRange(m.jy, m.jm), mi = L.incomeSummary(S.sessions, mr[0], mr[1]);
+  var m = L.toJalali(today()), mr = L.jMonthRange(m.jy, m.jm), mi = L.incomeSummary(S.sessions, mr[0], mr[1]), acc = accounts();
   function row(c) {
-    var q = L.quotaStatus(c.id, S.sessions), e = mi.byClient[c.id];
+    var q = L.quotaStatus(c.id, S.sessions), e = mi.byClient[c.id], bt = balanceText(acc[c.id]);
     return '<article class="card client" data-act="client" data-id="' + c.id + '"><div class="r1"><b class="nm">' + esc(c.name) + '</b><span class="chip s-scheduled">' + curName(c.currency) + '</span></div>' +
       '<div class="r2">' + esc(tzLabel(c.tz)) + (c.platform ? '، ' + esc(c.platform) : '') + '، غیبت رایگان: ' + fa(q.used) + ' از ۳' + (q.charged ? '، پولی: ' + fa(q.charged) : '') + '</div>' +
-      '<div class="r2">این ماه: <b>' + money(e ? e.earned : 0) + ' تومان</b>، ' + fa(e ? e.held : 0) + ' جلسه</div></article>';
+      '<div class="r2">این ماه: <b>' + money(e ? e.earned : 0) + ' تومان</b>، ' + fa(e ? e.held : 0) + ' جلسه</div>' + (bt ? '<div class="r2">' + bt + '</div>' : '') + '</article>';
   }
   var h = '<button class="btn block" data-act="new-client">+ مراجع جدید</button>' + act.map(row).join('');
   if (!S.clients.length) h += '<p class="muted center">هنوز مراجعی ثبت نشده.</p>';
@@ -521,7 +533,7 @@ function viewSettings() {
     '<div class="acts"><button class="btn" data-act="save-tpl">ذخیره‌ی متن</button><button class="btn ghost" data-act="reset-tpl">متن پیش‌فرض</button></div></section>' +
     '<section class="card pad"><h3>ذخیره‌سازی</h3><p id="persist" class="small">در حال بررسی…</p>' +
     '<p class="muted small">همه‌ی داده فقط روی همین گوشی و در همین مرورگر می‌ماند.</p><button class="btn ghost" data-act="persist">درخواست ذخیره‌ی پایدار</button></section>' +
-    '<p class="muted small center">دفتر جلسات، نسخه‌ی ۲.۱، ' + fa(S.clients.length) + ' مراجع، ' + fa(S.sessions.length) + ' جلسه</p>';
+    '<p class="muted small center">دفتر جلسات، نسخه‌ی ۲.۲، ' + fa(S.clients.length) + ' مراجع، ' + fa(S.sessions.length) + ' جلسه</p>';
   setTimeout(showPersist, 0);
   return { title: 'تنظیمات', sub: '', html: h };
 }
@@ -776,13 +788,7 @@ function openClient(id) {
     '<dt>جلسه</dt><dd>' + esc(c.platform || '—') + (href ? '، <a href="' + esc(href) + '" target="_blank" rel="noopener">لینک</a>' : '') + '</dd>' +
     '<dt>ارز</dt><dd>' + curName(c.currency) + '</dd>' +
     '<dt>تعرفه</dt><dd>' + money(rate) + ' تومان / ۶۰ دقیقه' + (c.rate > 0 ? ' (اختصاصی)' : ' (پیش‌فرض)') + '</dd></dl>' +
-    (function () {
-      var bal = L.clientBalances(S.invoices, S.payments)[id], u = L.uninvoiced(S.sessions, S.abs, id);
-      var invs = S.invoices.filter(function (x) { return x.clientId === id; }).sort(function (a, b) { return b.no - a.no; });
-      return '<section class="card pad"><h3>صورت‌حساب‌ها</h3><p class="small">' + (balanceText(bal) || 'مانده‌ای ندارد') + (u.count ? '<br>صورت‌حساب‌نشده: ' + fa(u.count) + ' جلسه، ' + money(u.toman) + ' تومان' : '') + '</p>' +
-        invs.map(function (x) { var st = L.invoiceStatus(x, S.payments); return '<div class="line" data-act="invoice" data-id="' + x.id + '"><span>شماره ' + fa(x.no) + '، ' + L.jDateStr(x.issueDate) + ' <span class="chip ' + INV_CHIP[st.status] + '">' + L.INV_STATUS[st.status] + '</span></span><b>' + L.fmtCur(x.requestedMinor, x.currency) + '</b></div>'; }).join('') +
-        '<div class="acts"><button class="btn sm" data-act="new-invoice" data-id="' + id + '">صورت‌حساب جدید</button></div></section>';
-    })() +
+    clientMoneyHtml(id) +
     '<section class="card pad"><h3>سهمیه‌ی لغو دیرهنگام و غیبت</h3><p class="small">' + fa(q.used) + ' از ۳ مورد رایگان مصرف‌شده' + (q.forgiven ? '، ' + fa(q.forgiven) + ' بخشیده‌شده' : '') + (q.charged ? '، ' + fa(q.charged) + ' مورد پولی' : '') + '</p>' +
     (abs.length ? abs.map(function (s) {
       return '<div class="line" data-act="session" data-id="' + s.id + '"><span>' + L.jDateStr(s.date, true) + '، ' + L.STATUS[s.status] + '</span><span>' + chargeLabel(L.chargeInfo(s, S.abs), s) + '</span></div>';
@@ -870,31 +876,35 @@ function invCard(inv) {
     '<span class="amt">' + L.fmtCur(inv.requestedMinor, inv.currency) + '</span></div>';
 }
 function viewDue() {
-  var bal = L.clientBalances(S.invoices, S.payments), un = L.uninvoiced(S.sessions, S.abs), tot = {};
-  Object.keys(bal).forEach(function (cid) { Object.keys(bal[cid]).forEach(function (k) { if (bal[cid][k] > 0) tot[k] = (tot[k] || 0) + bal[cid][k]; }); });
+  var acc = accounts(), un = L.uninvoiced(S.sessions, S.abs), due = {}, cred = {};
+  Object.keys(acc).forEach(function (cid) { Object.keys(acc[cid]).forEach(function (k) { due[k] = (due[k] || 0) + acc[cid][k].due; cred[k] = (cred[k] || 0) + acc[cid][k].credit; }); });
+  var dk = Object.keys(due).filter(function (k) { return due[k] > 0; }), ck = Object.keys(cred).filter(function (k) { return cred[k] > 0; });
   var h = incToggle() + '<div class="tiles" style="margin-top:10px">' +
-    (Object.keys(tot).length ? Object.keys(tot).map(function (k) { return '<div class="tile"><small>طلب باز (' + curName(k) + ')</small><b>' + L.fmtCur(tot[k], k) + '</b></div>'; }).join('') : '<div class="tile"><small>طلب باز</small><b>۰</b></div>') +
+    (dk.length ? dk.map(function (k) { return '<div class="tile"><small>طلب باز (' + curName(k) + ')</small><b>' + L.fmtCur(due[k], k) + '</b></div>'; }).join('') : '<div class="tile"><small>طلب باز</small><b>۰</b></div>') +
+    ck.map(function (k) { return '<div class="tile"><small>بستانکاری مراجعین (' + curName(k) + ')</small><b class="cr">' + L.fmtCur(cred[k], k) + '</b><em> پیش‌پرداخت مصرف‌نشده</em></div>'; }).join('') +
     '<div class="tile"><small>کسب‌شده‌ی صورت‌حساب‌نشده</small><b>' + money(un.toman) + '</b><em> تومان، ' + fa(un.count) + ' جلسه</em></div></div>';
-  var rows = S.clients.filter(function (c) { var u = L.uninvoiced(S.sessions, S.abs, c.id); return u.count || balanceText(bal[c.id]); });
+  var rows = S.clients.filter(function (c) { var u = L.uninvoiced(S.sessions, S.abs, c.id); return u.count || balanceText(acc[c.id]); });
   h += '<h2 class="sec">به تفکیک مراجع</h2>' + (rows.length ? rows.map(function (c) {
     var u = L.uninvoiced(S.sessions, S.abs, c.id);
     return '<div class="card crow" data-act="client" data-id="' + c.id + '"><div><b>' + esc(c.name) + '</b> <span class="chip s-scheduled">' + curName(c.currency) + '</span>' +
-      '<div class="r2">' + (balanceText(bal[c.id]) || 'صورت‌حساب بازی ندارد') + '</div>' +
+      '<div class="r2">' + (balanceText(acc[c.id]) || 'صورت‌حساب بازی ندارد') + '</div>' +
       (u.count ? '<div class="r2">صورت‌حساب‌نشده: ' + fa(u.count) + ' جلسه، ' + money(u.toman) + ' تومان</div>' : '') + '</div>' +
-      '<button class="btn xs" data-act="new-invoice" data-id="' + c.id + '">صورت‌حساب</button></div>';
-  }).join('') : '<p class="muted small">طلبی وجود ندارد.</p>');
+      (u.count ? '<button class="btn xs" data-act="new-invoice" data-id="' + c.id + '">صورت‌حساب</button>' : '') + '</div>';
+  }).join('') : '<p class="muted small">طلب یا بستانکاری‌ای وجود ندارد.</p>');
   var open = S.invoices.filter(function (i) { return L.invoiceStatus(i, S.payments).status !== 'settled'; }).sort(function (a, b) { return b.no - a.no; });
   var done = S.invoices.filter(function (i) { return L.invoiceStatus(i, S.payments).status === 'settled'; }).sort(function (a, b) { return b.no - a.no; });
   h += '<h2 class="sec">صورت‌حساب‌های باز</h2>' + (open.length ? open.map(invCard).join('') : '<p class="muted small">صورت‌حساب بازی نیست.</p>');
   if (done.length) h += '<h2 class="sec">تسویه‌شده‌ها</h2>' + done.slice(0, 15).map(invCard).join('');
-  return { title: 'مالی', sub: 'طلب‌ها و صورت‌حساب‌ها', html: h };
+  return { title: 'مالی', sub: 'طلب‌ها، بستانکاری و صورت‌حساب‌ها', html: h };
 }
+
+/* --- صدور صورت‌حساب --- */
 function openInvoiceForm(clientId) {
   var c = client(clientId); if (!c) return;
   S.abs = L.computeAbsences(S.sessions);
   var cand = S.sessions.filter(function (s) { return s.clientId === clientId && L.invoiceable(s, S.abs); }).sort(L.bySortKey);
   if (!cand.length) return toast('جلسه‌ی قابل صورت‌حسابی برای این مراجع نیست');
-  var isT = c.currency === 'TMN', lr = lastRate(c.currency);
+  var isT = c.currency === 'TMN', lr = lastRate(c.currency), credit = L.creditOf(S.payments, c.id, c.currency);
   var h = '<div class="sh-head"><h2>صورت‌حساب جدید، ' + esc(c.name) + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
     '<form id="if" data-cid="' + c.id + '"><p class="small muted">جلسه‌های برگزارشده و غیبت‌های پولی از پیش انتخاب شده‌اند؛ جلسه‌های پیش‌رو را هم می‌توانی اضافه کنی.</p>' +
     cand.map(function (s) {
@@ -903,6 +913,7 @@ function openInvoiceForm(clientId) {
     }).join('') +
     '<div class="fld" style="margin-top:12px"><span>تاریخ صدور</span>' + jDatePicker(today(), 'issue') + '</div>' +
     (isT ? '' : '<label class="fld"><span>نرخ ' + curName(c.currency) + ' در روز صدور (تومان به‌ازای یک ' + curName(c.currency) + ')</span><input name="rate" class="money-in" inputmode="numeric" value="' + (lr ? money(lr) : '') + '"><small class="words">' + (lr ? L.numWords(lr) + ' تومان' : '') + '</small></label>') +
+    (credit > 0 ? '<label class="chk"><input type="checkbox" name="useCredit" checked> <span>بستانکاری مراجع (<b class="cr">' + L.fmtCur(credit, c.currency) + '</b>) روی این صورت‌حساب اعمال شود</span></label>' : '') +
     '<div class="preview" id="if-prev"></div><button class="btn block" type="submit">صدور صورت‌حساب</button></form>';
   openSheet(h); invoicePreview($('#if'));
 }
@@ -910,12 +921,19 @@ function invoiceSel(form) {
   return Array.prototype.filter.call(form.querySelectorAll('input[name=s]'), function (x) { return x.checked; }).map(function (x) { return sess(x.value); });
 }
 function invoicePreview(form) {
-  var c = client(form.dataset.cid), sel = invoiceSel(form), total = 0;
+  var c = client(form.dataset.cid), sel = invoiceSel(form), total = 0, isT = c.currency === 'TMN';
   readJdp(form, 'issue');
   sel.forEach(function (s) { total += L.itemCharge(s, S.abs); });
-  var rate = c.currency === 'TMN' ? 1 : L.parseIntInput(form.elements.rate.value);
-  $('#if-prev', form).innerHTML = fa(sel.length) + ' جلسه، جمع <b>' + money(total) + ' تومان</b>' +
-    (c.currency === 'TMN' ? '' : rate > 0 ? '<br>معادل <b>' + L.fmtCur(L.tomanToMinor(total, rate, c.currency), c.currency) + '</b> با نرخ ' + money(rate) : '<br>نرخ ارز را وارد کن.');
+  var rate = isT ? 1 : L.parseIntInput(form.elements.rate.value), h = fa(sel.length) + ' جلسه، جمع <b>' + money(total) + ' تومان</b>';
+  if (!(rate > 0)) { $('#if-prev', form).innerHTML = h + '<br>نرخ ارز را وارد کن.'; return; }
+  var req = L.tomanToMinor(total, rate, c.currency);
+  if (!isT) h += '<br>معادل <b>' + L.fmtCur(req, c.currency) + '</b> با نرخ ' + money(rate);
+  if (form.elements.useCredit && form.elements.useCredit.checked) {
+    var cr = L.creditOf(S.payments, c.id, c.currency), use = Math.min(cr, req);
+    h += '<br>از بستانکاری: <b class="cr">' + L.fmtCur(use, c.currency) + '</b>، ' + (req - use > 0 ? 'مانده‌ی قابل پرداخت: <b>' + L.fmtCur(req - use, c.currency) + '</b>' : '✓ با بستانکاری تسویه می‌شود') +
+      (cr - use > 0 ? '<br><span class="muted">بستانکاری باقی‌مانده: ' + L.fmtCur(cr - use, c.currency) + '</span>' : '');
+  }
+  $('#if-prev', form).innerHTML = h;
 }
 function saveInvoice(form) {
   var c = client(form.dataset.cid), sel = invoiceSel(form), rate = c.currency === 'TMN' ? 1 : L.parseIntInput(form.elements.rate.value);
@@ -923,23 +941,28 @@ function saveInvoice(form) {
   var r = L.buildInvoice({ id: uid(), no: L.nextInvoiceNo(S.invoices), client: c, sessions: sel, abs: S.abs, issueDate: readJdp(form, 'issue'), rate: rate });
   if (r.error) return toast(r.error);
   var inv = r.invoice, ups = sel.map(function (s) { return Object.assign({}, s, { invoiceId: inv.id }); });
-  var puts = { invoices: [inv], sessions: ups };
+  var puts = { invoices: [inv], sessions: ups }, used = 0;
+  if (form.elements.useCredit && form.elements.useCredit.checked) { var a = L.applyCredit(inv, S.payments); puts.payments = a.updated; used = a.minor; }
   if (c.currency !== 'TMN') { var lr = Object.assign({}, S.settings.lastRates); lr[c.currency] = rate; puts.settings = [Object.assign({}, S.settings, { lastRates: lr })]; }
   commit(puts).then(function () {
-    S.invoices.push(inv); ups.forEach(function (n) { Object.assign(sess(n.id), n); }); if (puts.settings) S.settings = puts.settings[0];
-    render(); openInvoice(inv.id); toast('صورت‌حساب شماره ' + fa(inv.no) + ' صادر شد');
+    S.invoices.push(inv); ups.forEach(function (n) { Object.assign(sess(n.id), n); }); storePayments(puts.payments || []); if (puts.settings) S.settings = puts.settings[0];
+    render(); openInvoice(inv.id); toast('صورت‌حساب شماره ' + fa(inv.no) + ' صادر شد' + (used ? '، ' + L.fmtCur(used, inv.currency) + ' از بستانکاری' : ''));
   });
 }
+
+/* --- برگه‌ی صورت‌حساب --- */
 function openInvoice(id) {
   var inv = findInv(id); if (!inv) return;
   S.abs = L.computeAbsences(S.sessions);
   var c = client(inv.clientId) || { name: '—' }, st = L.invoiceStatus(inv, S.payments), isT = inv.currency === 'TMN';
+  var credit = L.creditOf(S.payments, inv.clientId, inv.currency);
   var h = '<div class="sh-head"><h2>صورت‌حساب شماره ' + fa(inv.no) + ' <span class="chip ' + INV_CHIP[st.status] + '">' + L.INV_STATUS[st.status] + '</span></h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
     '<div class="tiles"><div class="tile big"><small>مبلغ خواسته‌شده</small><b>' + L.fmtCur(inv.requestedMinor, inv.currency) + '</b>' + (isT ? '' : '<small>' + money(inv.tomanTotal) + ' تومان با نرخ ' + money(inv.rate) + '</small>') + '</div>' +
-    '<div class="tile"><small>دریافت‌شده</small><b>' + L.fmtCur(st.paidMinor, inv.currency) + '</b></div>' +
-    '<div class="tile"><small>' + (st.overMinor ? 'اضافه‌پرداخت' : 'مانده') + '</small><b>' + L.fmtCur(st.overMinor || st.remainingMinor, inv.currency) + '</b></div>' +
+    '<div class="tile"><small>پرداخت‌شده</small><b>' + L.fmtCur(st.paidMinor, inv.currency) + '</b></div>' +
+    '<div class="tile"><small>مانده</small><b>' + L.fmtCur(st.remainingMinor, inv.currency) + '</b></div>' +
     (isT ? '' : '<div class="tile"><small>دریافتی به تومانِ روز پرداخت</small><b>' + money(st.receivedToman) + '</b></div>' +
       '<div class="tile"><small>اختلاف نرخ (تومان)</small><b>' + fxText(st.fxToman) + '</b></div>') + '</div>' +
+    (credit > 0 ? '<div class="banner"><span>بستانکاری آزاد مراجع: <b class="cr">' + L.fmtCur(credit, inv.currency) + '</b></span>' + (st.remainingMinor ? '<button class="btn xs ok" data-act="inv-credit" data-id="' + inv.id + '">اعمال روی این صورت‌حساب</button>' : '') + '</div>' : '') +
     '<dl class="kv"><dt>مراجع</dt><dd><a href="#" data-act="client" data-id="' + inv.clientId + '">' + esc(c.name) + '</a></dd><dt>تاریخ صدور</dt><dd>' + L.jDateStr(inv.issueDate, true) + '، ' + L.gDateStr(inv.issueDate) + '</dd></dl>' +
     '<section class="card pad"><h3>جلسه‌ها</h3>' + inv.items.map(function (x) {
       var s = sess(x.sessionId), cur = s ? L.itemCharge(s, S.abs) : null, d = s ? s.date : x.date;
@@ -947,78 +970,158 @@ function openInvoice(id) {
         (cur !== null && cur !== x.amount ? '<br><span class="small" style="color:var(--warn)">⚠ مبلغ فعلی این جلسه ' + money(cur) + ' است</span>' : '') + '</span>' +
         '<span><b>' + money(x.amount) + '</b> <button class="btn xs ghost danger" data-act="inv-remove" data-id="' + inv.id + '" data-sid="' + x.sessionId + '">خارج</button></span></div>';
     }).join('') + '</section>' +
-    '<section class="card pad"><h3>پرداخت‌ها</h3>' + (st.payments.length ? st.payments.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (p) {
-      var fx = L.fxDiff(p, inv);
-      return '<div class="line"><span>' + L.jDateStr(p.date, true) + '، <b>' + L.fmtCur(p.amountMinor, p.currency) + '</b>' +
-        (isT ? '' : '<br><span class="small muted">نرخ ' + money(p.rate) + '، معادل ' + money(p.toman) + ' تومان' + (fx ? '، اختلاف نرخ ' + fxText(fx) : '') + '</span>') + '</span>' +
-        '<button class="btn xs ghost danger" data-act="pay-del" data-id="' + p.id + '">حذف</button></div>';
-    }).join('') : '<p class="muted small">هنوز پرداختی ثبت نشده.</p>') + '</section>' +
-    '<div class="acts"><button class="btn" data-act="pay-new" data-id="' + inv.id + '">ثبت پرداخت</button><button class="btn ghost" data-act="inv-copy" data-id="' + inv.id + '">کپی متن صورت‌حساب</button>' +
+    '<section class="card pad"><h3>پرداخت‌ها</h3>' + (st.parts.length ? st.parts.map(function (x) {
+      var p = x.payment, early = L.paidFromCredit(p, inv), solo = x.whole && L.allocsOf(p).length === 1 && !early;
+      return '<div class="line"><span>' + L.jDateStr(p.date, true) + '، <b>' + L.fmtCur(x.minor, inv.currency) + '</b>' +
+        (early ? ' <span class="chip s-held">از پیش‌پرداخت</span>' : !x.whole ? ' <span class="muted small">(از دریافت ' + L.fmtCur(p.amountMinor, p.currency) + ')</span>' : '') +
+        (isT ? '' : '<br><span class="small muted">نرخ ' + money(p.rate) + '، معادل ' + money(x.toman) + ' تومان' + (x.fx ? '، اختلاف نرخ ' + fxText(x.fx) : '') + '</span>') + '</span>' +
+        (solo ? '<button class="btn xs ghost danger" data-act="pay-del" data-id="' + p.id + '" data-ctx="inv:' + inv.id + '">حذف</button>'
+          : '<button class="btn xs ghost" data-act="alloc-release" data-id="' + p.id + '" data-inv="' + inv.id + '">برداشتن</button>') + '</div>';
+    }).join('') + '<p class="muted small">«برداشتن» آن مبلغ را از این صورت‌حساب برمی‌دارد و به بستانکاری مراجع برمی‌گرداند؛ پول حذف نمی‌شود.</p>' : '<p class="muted small">هنوز پرداختی ثبت نشده.</p>') + '</section>' +
+    '<div class="acts">' + (st.remainingMinor ? '<button class="btn" data-act="pay-new" data-id="' + inv.id + '">ثبت پرداخت</button>' : '') + '<button class="btn ghost" data-act="inv-copy" data-id="' + inv.id + '">کپی متن صورت‌حساب</button>' +
     (navigator.share ? '<button class="btn ghost" data-act="inv-share" data-id="' + inv.id + '">ارسال…</button>' : '') +
-    (st.payments.length ? '' : '<button class="btn ghost danger" data-act="inv-del" data-id="' + inv.id + '">حذف صورت‌حساب</button>') + '</div>';
+    '<button class="btn ghost danger" data-act="inv-del" data-id="' + inv.id + '">حذف صورت‌حساب</button></div>';
   openSheet(h);
 }
-function openPaymentForm(invId) {
-  var inv = findInv(invId), st = L.invoiceStatus(inv, S.payments), isT = inv.currency === 'TMN', lr = lastRate(inv.currency) || inv.rate;
-  var rem = st.remainingMinor, pre = !rem ? '' : isT ? money(rem) : fa(Math.floor(rem / 100)) + '٫' + fa(p2(rem % 100));
-  openSheet('<div class="sh-head"><h2>پرداخت، صورت‌حساب ' + fa(inv.no) + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
-    '<form id="pf" data-inv="' + inv.id + '"><div class="fld"><span>تاریخ دریافت</span>' + jDatePicker(today(), 'pay') + '</div>' +
-    '<label class="fld"><span>مبلغ دریافتی (' + curName(inv.currency) + ')</span><input name="amount"' + (isT ? ' class="money-in"' : '') + ' inputmode="decimal" value="' + pre + '"><small class="words"></small></label>' +
-    (isT ? '' : '<label class="fld"><span>نرخ ' + curName(inv.currency) + ' در روز دریافت (تومان)</span><input name="rate" class="money-in" inputmode="numeric" value="' + money(lr) + '"><small class="words">' + L.numWords(lr) + ' تومان</small></label>') +
-    '<div class="preview" id="pf-prev"></div><button class="btn block" type="submit">ثبت پرداخت</button></form>');
+
+/* --- دریافت پول، پیش‌پرداخت و بازگشت اعتبار ---
+   mode: 'inv' (پرداخت برای یک صورت‌حساب)، 'client' (دریافت/پیش‌پرداخت از صفحه‌ی مراجع)، 'refund' */
+function openPaymentForm(mode, id) {
+  var inv = mode === 'inv' ? findInv(id) : null, cid = inv ? inv.clientId : id, c = client(cid) || { name: '—', currency: inv ? inv.currency : 'USD' };
+  var cur = inv ? inv.currency : c.currency, isT = cur === 'TMN', lr = lastRate(cur) || (inv && inv.rate) || 0, credit = L.creditOf(S.payments, cid, cur), pre = 0;
+  if (mode === 'inv') pre = L.invoiceStatus(inv, S.payments).remainingMinor;
+  if (mode === 'refund') { if (!(credit > 0)) return toast('این مراجع بستانکاری ندارد'); pre = credit; }
+  var openInv = mode === 'client' && S.invoices.some(function (i) { return i.clientId === cid && i.currency === cur && L.invoiceStatus(i, S.payments).remainingMinor > 0; });
+  var title = mode === 'inv' ? 'پرداخت، صورت‌حساب ' + fa(inv.no) : mode === 'refund' ? 'بازگشت اعتبار، ' + esc(c.name) : 'دریافت پول / پیش‌پرداخت، ' + esc(c.name);
+  openSheet('<div class="sh-head"><h2>' + title + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
+    '<form id="pf" data-mode="' + mode + '" data-cid="' + cid + '" data-cur="' + cur + '" data-inv="' + (inv ? inv.id : '') + '">' +
+    (mode === 'refund' ? '<p class="small">بستانکاری فعلی: <b class="cr">' + L.fmtCur(credit, cur) + '</b>. مبلغی که به مراجع پس داده‌ای را ثبت کن.</p>' :
+      mode === 'client' ? '<p class="small muted">مبلغی را که مراجع واریز کرده ثبت کن. ' + (openInv ? 'اگر صورت‌حساب باز دارد، اول آن‌ها تسویه می‌شود و بقیه بستانکاری او می‌ماند.' : 'این مبلغ بستانکاری مراجع می‌شود و هنگام صدور صورت‌حساب بعدی اعمال می‌شود.') + '</p>' : '') +
+    '<div class="fld"><span>' + (mode === 'refund' ? 'تاریخ بازگشت' : 'تاریخ دریافت') + '</span>' + jDatePicker(today(), 'pay') + '</div>' +
+    '<label class="fld"><span>مبلغ (' + curName(cur) + ')</span><input name="amount"' + (isT ? ' class="money-in"' : '') + ' inputmode="decimal" value="' + (pre ? minorInput(pre, cur) : '') + '"><small class="words"></small></label>' +
+    (isT ? '' : '<label class="fld"><span>نرخ ' + curName(cur) + ' در همان روز (تومان)</span><input name="rate" class="money-in" inputmode="numeric" value="' + (lr ? money(lr) : '') + '"><small class="words">' + (lr ? L.numWords(lr) + ' تومان' : '') + '</small></label>') +
+    (openInv ? '<label class="chk"><input type="checkbox" name="toOpen" checked> <span>اول صورت‌حساب‌های باز این مراجع تسویه شود</span></label>' : '') +
+    '<div class="preview" id="pf-prev"></div><button class="btn block' + (mode === 'refund' ? ' coral' : '') + '" type="submit">' + (mode === 'refund' ? 'ثبت بازگشت اعتبار' : 'ثبت دریافت') + '</button></form>');
   paymentPreview($('#pf'));
 }
+function minorInput(m, cur) { return cur === 'TMN' ? money(m) : fa(Math.floor(m / 100)) + '٫' + fa(p2(m % 100)); }
+// پرداخت یا بازگشتِ فرم، با اختصاص‌ها؛ یا {error}
+function paymentDraft(form) {
+  var mode = form.dataset.mode, cur = form.dataset.cur, cid = form.dataset.cid, isT = cur === 'TMN';
+  var amt = L.parseMinor(form.elements.amount.value, cur), rate = isT ? 1 : L.parseIntInput(form.elements.rate.value), date = readJdp(form, 'pay');
+  if (!(amt > 0)) return { error: 'مبلغ را وارد کن' + (isT ? '' : ' (ممیز با «.» یا «٫»)') };
+  if (!isT && !(rate >= 1000)) return { error: 'نرخ ارز را وارد کن' };
+  var id = uid();
+  if (mode === 'refund') { var rf = L.makeRefund({ id: id, clientId: cid, currency: cur, date: date, amountMinor: amt, rate: rate }, S.payments); return rf.error ? rf : { refund: rf.refund, updated: rf.updated, amt: amt, rate: rate }; }
+  var r = L.makePayment({ id: id, clientId: cid, currency: cur, date: date, amountMinor: amt, rate: rate }); if (r.error) return r;
+  var p = r.payment;
+  if (mode === 'inv') p = L.distributePayment(p, S.invoices, S.payments, form.dataset.inv);
+  else if (form.elements.toOpen && form.elements.toOpen.checked) p = L.distributePayment(p, S.invoices, S.payments);
+  return { payment: p, amt: amt, rate: rate };
+}
 function paymentPreview(form) {
-  var inv = findInv(form.dataset.inv), st = L.invoiceStatus(inv, S.payments), isT = inv.currency === 'TMN';
-  readJdp(form, 'pay');
-  var amt = L.parseMinor(form.elements.amount.value, inv.currency), rate = isT ? 1 : L.parseIntInput(form.elements.rate.value);
-  var pv = $('#pf-prev', form);
-  if (!(amt > 0) || !(rate > 0)) { pv.innerHTML = 'مبلغ' + (isT ? '' : ' و نرخ') + ' را وارد کن.' + (isT ? '' : ' (ممیز با «.» یا «٫»)'); return; }
-  var tm = L.minorToToman(amt, rate, inv.currency), fx = tm - L.minorToToman(amt, inv.rate, inv.currency), left = inv.requestedMinor - st.paidMinor - amt;
-  pv.innerHTML = (isT ? '' : 'معادل <b>' + money(tm) + ' تومان</b>' + (fx ? '، اختلاف نرخ نسبت به روز صدور: <b>' + fxText(fx) + '</b>' : '') + '<br>') +
-    (left > 0 ? 'مانده پس از این پرداخت: ' + L.fmtCur(left, inv.currency) : left < 0 ? 'اضافه‌پرداخت: ' + L.fmtCur(-left, inv.currency) : '✓ با این پرداخت تسویه می‌شود.');
+  var d = paymentDraft(form), pv = $('#pf-prev', form), cur = form.dataset.cur;
+  if (d.error) { pv.innerHTML = esc(d.error) + '.'; return; }
+  if (d.refund) { pv.innerHTML = (cur === 'TMN' ? '' : 'معادل <b>' + money(d.refund.toman) + ' تومان</b> که از درآمد دریافتیِ همان روز کم می‌شود.<br>') + 'بستانکاری پس از این: ' + L.fmtCur(L.creditOf(S.payments, form.dataset.cid, cur) - d.amt, cur); return; }
+  var p = d.payment, lines = [];
+  if (cur !== 'TMN') lines.push('معادل <b>' + money(p.toman) + ' تومان</b> (درآمد دریافتیِ همان روز)');
+  L.allocsOf(p).forEach(function (a) {
+    var inv = findInv(a.invoiceId), rem = L.invoiceStatus(inv, S.payments).remainingMinor;
+    lines.push('به صورت‌حساب ' + fa(inv.no) + ': ' + L.fmtCur(a.minor, cur) + (a.minor >= rem ? ' ✓ تسویه' : '، مانده ' + L.fmtCur(rem - a.minor, cur)) +
+      (cur === 'TMN' ? '' : (function (fx) { return fx ? '، اختلاف نرخ ' + fxText(fx) : ''; })(L.fxDiff(p, inv))));
+  });
+  var u = L.unallocated(p);
+  if (u > 0) lines.push('<b class="cr">به بستانکاری مراجع: ' + L.fmtCur(u, cur) + '</b>');
+  pv.innerHTML = lines.join('<br>');
 }
 function savePayment(form) {
-  var inv = findInv(form.dataset.inv), isT = inv.currency === 'TMN';
-  var amt = L.parseMinor(form.elements.amount.value, inv.currency), rate = isT ? 1 : L.parseIntInput(form.elements.rate.value);
-  if (!isT && !(rate >= 1000)) return toast('نرخ ارز را درست وارد کن');
-  var r = L.makePayment({ id: uid(), invoice: inv, date: readJdp(form, 'pay'), amountMinor: amt, rate: rate });
-  if (r.error) return toast(r.error);
-  var puts = { payments: [r.payment] };
-  if (!isT) { var lr = Object.assign({}, S.settings.lastRates); lr[inv.currency] = rate; puts.settings = [Object.assign({}, S.settings, { lastRates: lr })]; }
+  var d = paymentDraft(form), mode = form.dataset.mode, cur = form.dataset.cur;
+  if (d.error) return toast(d.error);
+  var puts = { payments: d.refund ? d.updated.concat([d.refund]) : [d.payment] };
+  if (cur !== 'TMN') { var lr = Object.assign({}, S.settings.lastRates); lr[cur] = d.rate; puts.settings = [Object.assign({}, S.settings, { lastRates: lr })]; }
   commit(puts).then(function () {
-    S.payments.push(r.payment); if (puts.settings) S.settings = puts.settings[0];
-    render(); openInvoice(inv.id); toast('پرداخت ثبت شد');
+    storePayments(puts.payments); if (puts.settings) S.settings = puts.settings[0];
+    render();
+    if (mode === 'inv') openInvoice(form.dataset.inv); else openClient(form.dataset.cid);
+    toast(mode === 'refund' ? 'بازگشت اعتبار ثبت شد' : 'دریافت ثبت شد' + (d.payment && L.unallocated(d.payment) ? '، ' + L.fmtCur(L.unallocated(d.payment), cur) + ' بستانکاری' : ''));
   });
 }
-function deletePayment(pid) {
-  var p = find(S.payments, pid); if (!p || !confirm('این پرداخت حذف شود؟')) return;
-  commit(null, { payments: [pid] }).then(function () { S.payments = S.payments.filter(function (x) { return x.id !== pid; }); render(); openInvoice(p.invoiceId); });
+function reopen(ctx) {
+  var k = (ctx || '').split(':');
+  if (k[0] === 'inv' && findInv(k[1])) openInvoice(k[1]); else if (k[0] === 'client') openClient(k[1]); else closeSheet();
+}
+function deletePayment(pid, ctx) {
+  var p = find(S.payments, pid); if (!p) return;
+  var puts = { payments: [] };
+  if (L.isRefund(p)) {
+    if (!confirm('این بازگشت اعتبار حذف شود؟ مبلغش دوباره به بستانکاری مراجع برمی‌گردد.')) return;
+    puts.payments = L.releaseTarget(S.payments, 'refundId', pid);
+  } else {
+    var a = L.allocsOf(p);
+    if (a.some(function (x) { return x.refundId; })) return toast('بخشی از این دریافت پس داده شده؛ اول آن «بازگشت اعتبار» را حذف کن');
+    var nos = a.filter(function (x) { return x.invoiceId; }).map(function (x) { return fa((findInv(x.invoiceId) || {}).no || '?'); });
+    if (!confirm('این دریافت (' + L.fmtCur(p.amountMinor, p.currency) + ') کاملاً حذف شود؟' + (nos.length ? '\nصورت‌حساب ' + nos.join(' و ') + ' دوباره به همان اندازه بدهکار می‌شود.' : ''))) return;
+  }
+  commit(puts, { payments: [pid] }).then(function () {
+    storePayments(puts.payments); S.payments = S.payments.filter(function (x) { return x.id !== pid; });
+    render(); reopen(ctx); toast('حذف شد');
+  });
+}
+function releaseAlloc(pid, invId) {
+  var p = find(S.payments, pid), inv = findInv(invId);
+  if (!confirm('این مبلغ از صورت‌حساب ' + fa(inv.no) + ' برداشته شود و به بستانکاری مراجع برگردد؟')) return;
+  var n = L.releaseTarget([p], 'invoiceId', invId);
+  commit({ payments: n }).then(function () { storePayments(n); render(); openInvoice(invId); toast('به بستانکاری برگشت'); });
+}
+function applyCreditTo(invId) {
+  var inv = findInv(invId), a = L.applyCredit(inv, S.payments);
+  if (!a.minor) return toast('بستانکاری آزادی نیست');
+  commit({ payments: a.updated }).then(function () { storePayments(a.updated); render(); openInvoice(invId); toast(L.fmtCur(a.minor, inv.currency) + ' از بستانکاری اعمال شد'); });
 }
 function stripInv(s) { var n = Object.assign({}, s); delete n.invoiceId; return n; }
 function removeFromInvoice(invId, sid) {
   var inv = findInv(invId), st = L.invoiceStatus(inv, S.payments);
-  if (!confirm('این جلسه از صورت‌حساب خارج شود؟ مبلغ صورت‌حساب با همان نرخ صدور دوباره حساب می‌شود.')) return;
-  var ni = L.removeInvoiceItem(inv, sid), s = sess(sid), puts = { sessions: s ? [stripInv(s)] : [] }, dels = null;
-  var gone = !ni.items.length && !st.payments.length;
-  if (gone) dels = { invoices: [inv.id] }; else puts.invoices = [ni];
+  if (!confirm('این جلسه از صورت‌حساب خارج شود؟ مبلغ صورت‌حساب با همان نرخ صدور دوباره حساب می‌شود' + (st.paidMinor ? ' و اگر پرداختی‌اش بیشتر از مبلغ تازه شود، اضافه به بستانکاری مراجع برمی‌گردد.' : '.'))) return;
+  var ni = L.removeInvoiceItem(inv, sid), s = sess(sid), puts = { sessions: s ? [stripInv(s)] : [] }, dels = null, gone = !ni.items.length;
+  if (gone) { dels = { invoices: [inv.id] }; puts.payments = L.releaseTarget(S.payments, 'invoiceId', inv.id); }
+  else { puts.invoices = [ni]; puts.payments = L.trimInvoice(ni, S.payments); }
   commit(puts, dels).then(function () {
-    if (s) delete s.invoiceId;
+    if (s) delete s.invoiceId; storePayments(puts.payments);
     if (gone) { S.invoices = S.invoices.filter(function (x) { return x.id !== inv.id; }); render(); closeSheet(); toast('صورت‌حساب خالی حذف شد'); }
     else { Object.assign(inv, ni); render(); openInvoice(inv.id); toast('جلسه خارج شد'); }
   });
 }
 function deleteInvoice(id) {
-  var inv = findInv(id);
-  if (L.invoiceStatus(inv, S.payments).payments.length) return toast('اول پرداخت‌های این صورت‌حساب را حذف کن');
-  if (!confirm('صورت‌حساب شماره ' + fa(inv.no) + ' حذف شود؟ جلسه‌هایش دوباره قابل صورت‌حساب می‌شوند.')) return;
-  var ups = S.sessions.filter(function (s) { return s.invoiceId === id; }).map(stripInv);
-  commit({ sessions: ups }, { invoices: [id] }).then(function () {
-    ups.forEach(function (n) { delete sess(n.id).invoiceId; }); S.invoices = S.invoices.filter(function (x) { return x.id !== id; });
+  var inv = findInv(id), st = L.invoiceStatus(inv, S.payments);
+  if (!confirm('صورت‌حساب شماره ' + fa(inv.no) + ' حذف شود؟ جلسه‌هایش دوباره قابل صورت‌حساب می‌شوند.' + (st.paidMinor ? '\nپرداخت‌شده‌ی آن (' + L.fmtCur(st.paidMinor, inv.currency) + ') حذف نمی‌شود و به بستانکاری مراجع برمی‌گردد.' : ''))) return;
+  var ups = S.sessions.filter(function (s) { return s.invoiceId === id; }).map(stripInv), pays = L.releaseTarget(S.payments, 'invoiceId', id);
+  commit({ sessions: ups, payments: pays }, { invoices: [id] }).then(function () {
+    ups.forEach(function (n) { delete sess(n.id).invoiceId; }); storePayments(pays); S.invoices = S.invoices.filter(function (x) { return x.id !== id; });
     closeSheet(); render(); toast('صورت‌حساب حذف شد');
   });
 }
-function invoiceShareText(id) { var inv = findInv(id); return L.invoiceText(inv, client(inv.clientId)); }
+function invoiceShareText(id) { var inv = findInv(id); return L.invoiceText(inv, client(inv.clientId), S.payments); }
+// بخش مالی برگه‌ی مراجع
+function clientMoneyHtml(id) {
+  var c = client(id), acc = accounts()[id], u = L.uninvoiced(S.sessions, S.abs, id), credit = L.creditOf(S.payments, id, c.currency);
+  var invs = S.invoices.filter(function (x) { return x.clientId === id; }).sort(function (a, b) { return b.no - a.no; });
+  var pays = S.payments.filter(function (p) { return p.clientId === id; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (b.createdAt || 0) - (a.createdAt || 0); });
+  return '<section class="card pad"><h3>حساب مالی</h3><p class="small">' + (balanceText(acc) || 'مانده یا بستانکاری ندارد') + (u.count ? '<br>صورت‌حساب‌نشده: ' + fa(u.count) + ' جلسه، ' + money(u.toman) + ' تومان' : '') + '</p>' +
+    '<div class="acts">' + (u.count ? '<button class="btn sm" data-act="new-invoice" data-id="' + id + '">صورت‌حساب جدید</button>' : '') +
+    '<button class="btn sm ghost" data-act="pay-client" data-id="' + id + '">دریافت پول / پیش‌پرداخت</button>' +
+    (credit > 0 ? '<button class="btn sm ghost" data-act="refund" data-id="' + id + '">بازگشت اعتبار</button>' : '') + '</div>' +
+    (invs.length ? '<h4 class="sub">صورت‌حساب‌ها</h4>' + invs.map(function (x) { var st = L.invoiceStatus(x, S.payments); return '<div class="line" data-act="invoice" data-id="' + x.id + '"><span>شماره ' + fa(x.no) + '، ' + L.jDateStr(x.issueDate) + ' <span class="chip ' + INV_CHIP[st.status] + '">' + L.INV_STATUS[st.status] + '</span></span><b>' + L.fmtCur(x.requestedMinor, x.currency) + '</b></div>'; }).join('') : '') +
+    (pays.length ? '<h4 class="sub">دریافت‌ها و بازگشت‌ها</h4>' + pays.slice(0, 15).map(function (p) {
+      var desc;
+      if (L.isRefund(p)) desc = '<span class="chip s-late_cancel">بازگشت اعتبار</span>';
+      else {
+        var a = L.allocsOf(p).filter(function (x) { return x.invoiceId; }).map(function (x) { return 'صورت‌حساب ' + fa((findInv(x.invoiceId) || {}).no || '?'); }), un = L.unallocated(p);
+        desc = (a.length ? a.join('، ') : '') + (un > 0 ? (a.length ? '، ' : '') + '<span class="cr">آزاد ' + L.fmtCur(un, p.currency) + '</span>' : '');
+      }
+      return '<div class="line"><span>' + L.jDateStr(p.date, true) + '، <b>' + (L.isRefund(p) ? '−' : '') + L.fmtCur(p.amountMinor, p.currency) + '</b><br><span class="small muted">' + desc + (p.currency === 'TMN' ? '' : '، نرخ ' + money(p.rate)) + '</span></span>' +
+        '<button class="btn xs ghost danger" data-act="pay-del" data-id="' + p.id + '" data-ctx="client:' + id + '">حذف</button></div>';
+    }).join('') : '') + '</section>';
+}
 function copyPlain(txt, msg) {
   function fb() { var ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(msg); } catch (e) { toast('کپی ممکن نشد'); } ta.remove(); }
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast(msg); }, fb); else fb();
@@ -1256,8 +1359,12 @@ document.addEventListener('click', function (e) {
     case 'inv-del': return deleteInvoice(id);
     case 'inv-copy': return copyPlain(invoiceShareText(id), 'متن صورت‌حساب کپی شد');
     case 'inv-share': return navigator.share({ text: invoiceShareText(id) }).catch(function () {});
-    case 'pay-new': return openPaymentForm(id);
-    case 'pay-del': return deletePayment(id);
+    case 'pay-new': return openPaymentForm('inv', id);
+    case 'pay-client': return openPaymentForm('client', id);
+    case 'refund': return openPaymentForm('refund', id);
+    case 'pay-del': return deletePayment(id, el.dataset.ctx);
+    case 'alloc-release': return releaseAlloc(id, el.dataset.inv);
+    case 'inv-credit': return applyCreditTo(id);
   }
 });
 $('#restore-file').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; if (f) restoreBackup(f); });
@@ -1314,10 +1421,10 @@ function init() {
       S.settings = { key: 'main', defaultRate: 1450000, reminderTemplate: L.DEFAULT_TEMPLATE, lastTime: '18:00', createdAt: Date.now() };
       return commit({ settings: [S.settings] });
     }
-    if (S.settings.reminderTemplate === L.OLD_TEMPLATE_V1) {
-      S.settings.reminderTemplate = L.DEFAULT_TEMPLATE;
-      return commit({ settings: [S.settings] });
-    }
+    var puts = {}, mig = L.migratePayments(S.invoices, S.payments);
+    if (mig.length) { puts.payments = mig; }
+    if (S.settings.reminderTemplate === L.OLD_TEMPLATE_V1) { S.settings.reminderTemplate = L.DEFAULT_TEMPLATE; puts.settings = [S.settings]; }
+    if (Object.keys(puts).length) return commit(puts).then(function () { storePayments(mig); });
   }).then(extendSeries).then(function () {
     render(); showLock(); requestPersist();
   }).catch(function (e) {

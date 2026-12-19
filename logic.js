@@ -352,30 +352,144 @@
     return Object.assign({}, inv, { items: items, tomanTotal: total, requestedMinor: tomanToMinor(total, inv.rate, inv.currency) });
   }
   function nextInvoiceNo(invoices) { return invoices.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0) + 1; }
-  function makePayment(opts) { // {id, invoice, date, amountMinor, rate}
-    var inv = opts.invoice, cur = inv.currency, rate = cur === 'TMN' ? 1 : opts.rate;
-    if (!(opts.amountMinor > 0)) return { error: 'مبلغ پرداخت نامعتبر است.' };
-    if (!(rate > 0) || rate % 1) return { error: 'نرخ ارز نامعتبر است.' };
-    return { payment: { id: opts.id, invoiceId: inv.id, clientId: inv.clientId, date: opts.date, currency: cur,
-      amountMinor: opts.amountMinor, rate: rate, toman: minorToToman(opts.amountMinor, rate, cur), createdAt: Date.now() } };
+  /* ---------- پرداخت، اعتبار (پیش‌پرداخت) و بازگشت اعتبار ----------
+     هر دریافت پول یک رکورد مستقل است: {kind:'payment', clientId, currency, amountMinor, rate, toman, alloc:[...]}.
+     alloc می‌گوید کدام بخش آن به کدام صورت‌حساب ({invoiceId, minor}) یا بازگشت اعتبار ({refundId, minor}) رسیده.
+     هر چه اختصاص نیافته، اعتبار (بستانکاری) مراجع است. بازگشت اعتبار: {kind:'refund', ...} که از اعتبار برداشته می‌شود.
+     رکورد قدیمی (نسخه‌ی ۲.۰) با invoiceId و بدون alloc هنوز درست خوانده می‌شود. */
+  function isRefund(p) { return p.kind === 'refund'; }
+  function allocsOf(p) {
+    if (isRefund(p)) return [];
+    return p.alloc || (p.invoiceId ? [{ invoiceId: p.invoiceId, minor: p.amountMinor }] : []);
   }
-  function fxDiff(p, inv) { return p.toman - minorToToman(p.amountMinor, inv.rate, inv.currency); }
-  // تسویه بر پایه‌ی مبلغ ارزی؛ اختلاف تومانی ناشی از تغییر نرخ جدا حساب می‌شود.
+  function allocatedMinor(p) { return allocsOf(p).reduce(function (a, x) { return a + x.minor; }, 0); }
+  function unallocated(p) { return isRefund(p) ? 0 : p.amountMinor - allocatedMinor(p); }
+  function byPayDate(a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.createdAt || 0) - (b.createdAt || 0); }
+  function makePayment(opts) { // {id, clientId|invoice, currency, date, amountMinor, rate, kind}
+    var cur = opts.invoice ? opts.invoice.currency : opts.currency, clientId = opts.invoice ? opts.invoice.clientId : opts.clientId;
+    var rate = cur === 'TMN' ? 1 : opts.rate;
+    if (!CUR[cur]) return { error: 'ارز نامعتبر است.' };
+    if (!(opts.amountMinor > 0) || opts.amountMinor % 1) return { error: 'مبلغ نامعتبر است.' };
+    if (!(rate > 0) || rate % 1) return { error: 'نرخ ارز نامعتبر است.' };
+    var p = { id: opts.id, kind: opts.kind === 'refund' ? 'refund' : 'payment', clientId: clientId, date: opts.date, currency: cur,
+      amountMinor: opts.amountMinor, rate: rate, toman: minorToToman(opts.amountMinor, rate, cur), createdAt: opts.createdAt || Date.now() };
+    if (p.kind === 'payment') p.alloc = [];
+    return { payment: p };
+  }
+  function withAlloc(p, target, minor) { // نسخه‌ی تازه‌ی پرداخت با یک اختصاص بیشتر (هم‌مقصدها جمع می‌شوند)
+    var list = allocsOf(p).map(function (x) { return Object.assign({}, x); }), key = target.invoiceId ? 'invoiceId' : 'refundId', hit = null;
+    list.forEach(function (x) { if (x[key] && x[key] === target[key]) hit = x; });
+    if (hit) hit.minor += minor; else { var o = { minor: minor }; o[key] = target[key]; list.push(o); }
+    var n = Object.assign({}, p, { alloc: list }); delete n.invoiceId; if (!n.kind) n.kind = 'payment';
+    return n;
+  }
   function invoiceStatus(inv, payments) {
-    var mine = payments.filter(function (p) { return p.invoiceId === inv.id; });
-    var paid = 0, received = 0, fx = 0;
-    mine.forEach(function (p) { paid += p.amountMinor; received += p.toman; fx += fxDiff(p, inv); });
+    var parts = [], paid = 0, received = 0, fx = 0, seen = {}, mine = [];
+    payments.forEach(function (p) {
+      allocsOf(p).forEach(function (a) {
+        if (a.invoiceId !== inv.id) return;
+        var t = minorToToman(a.minor, p.rate, p.currency), f = t - minorToToman(a.minor, inv.rate, inv.currency);
+        paid += a.minor; received += t; fx += f;
+        parts.push({ payment: p, minor: a.minor, toman: t, fx: f, whole: a.minor === p.amountMinor });
+        if (!seen[p.id]) { seen[p.id] = 1; mine.push(p); }
+      });
+    });
+    parts.sort(function (a, b) { return byPayDate(a.payment, b.payment); });
     var rem = inv.requestedMinor - paid;
-    return { payments: mine, paidMinor: paid, remainingMinor: Math.max(0, rem), overMinor: Math.max(0, -rem),
+    return { parts: parts, payments: mine, paidMinor: paid, remainingMinor: Math.max(0, rem), overMinor: Math.max(0, -rem),
       receivedToman: received, fxToman: fx, status: paid <= 0 ? (inv.requestedMinor > 0 ? 'issued' : 'settled') : rem > 0 ? 'partial' : 'settled' };
   }
+  // آیا این پول پیش از صدور صورت‌حساب رسیده بود (پیش‌پرداخت/بستانکاری)؟
+  function paidFromCredit(p, inv) { return p.createdAt && inv.createdAt ? p.createdAt < inv.createdAt : p.date < inv.issueDate; }
+  function fxDiff(p, inv) { // اختلاف نرخِ بخشی از پرداخت که به این صورت‌حساب رسیده
+    var m = 0; allocsOf(p).forEach(function (a) { if (a.invoiceId === inv.id) m += a.minor; });
+    return minorToToman(m, p.rate, p.currency) - minorToToman(m, inv.rate, inv.currency);
+  }
   var INV_STATUS = { issued: 'صادرشده', partial: 'بخشی پرداخت‌شده', settled: 'تسویه‌شده' };
-  function clientBalances(invoices, payments) { // {clientId: {USD: minor, ...}}؛ منفی یعنی اضافه‌پرداخت
-    var out = {};
-    invoices.forEach(function (inv) {
-      var st = invoiceStatus(inv, payments), b = out[inv.clientId] || (out[inv.clientId] = {});
-      b[inv.currency] = (b[inv.currency] || 0) + inv.requestedMinor - st.paidMinor;
+  // اعتبار آزاد مراجع در یک ارز
+  function creditOf(payments, clientId, cur) {
+    return payments.reduce(function (a, p) { return a + (p.clientId === clientId && p.currency === cur ? unallocated(p) : 0); }, 0);
+  }
+  // اختصاص FIFO اعتبار آزاد مراجع به یک مقصد (صورت‌حساب یا بازگشت اعتبار)، تا سقف need
+  function allocateCredit(payments, clientId, cur, need, target) {
+    var left = need, updated = [];
+    payments.filter(function (p) { return p.clientId === clientId && p.currency === cur && unallocated(p) > 0; }).sort(byPayDate).forEach(function (p) {
+      if (left <= 0) return;
+      var take = Math.min(left, unallocated(p));
+      updated.push(withAlloc(p, target, take)); left -= take;
     });
+    return { updated: updated, minor: need - left };
+  }
+  function applyCredit(inv, payments) {
+    var st = invoiceStatus(inv, payments);
+    return allocateCredit(payments, inv.clientId, inv.currency, st.remainingMinor, { invoiceId: inv.id });
+  }
+  // پرداخت تازه: اول به این صورت‌حساب (یا اگر نباشد به صورت‌حساب‌های باز، قدیمی‌تر اول)، بقیه اعتبار می‌ماند
+  function distributePayment(p, invoices, payments, onlyInvoiceId) {
+    var open = invoices.filter(function (i) {
+      return i.clientId === p.clientId && i.currency === p.currency && (!onlyInvoiceId || i.id === onlyInvoiceId);
+    }).sort(function (a, b) { return a.issueDate < b.issueDate ? -1 : a.issueDate > b.issueDate ? 1 : (a.no || 0) - (b.no || 0); });
+    var n = p;
+    open.forEach(function (i) {
+      var left = unallocated(n); if (left <= 0) return;
+      var rem = invoiceStatus(i, payments).remainingMinor; if (rem <= 0) return;
+      n = withAlloc(n, { invoiceId: i.id }, Math.min(left, rem));
+    });
+    return n;
+  }
+  function makeRefund(opts, payments) { // {id, clientId, currency, date, amountMinor, rate}
+    var r = makePayment(Object.assign({}, opts, { kind: 'refund' })); if (r.error) return r;
+    var a = allocateCredit(payments, opts.clientId, r.payment.currency, r.payment.amountMinor, { refundId: opts.id });
+    if (a.minor < r.payment.amountMinor) return { error: 'مبلغ بازگشت از اعتبار مراجع بیشتر است.' };
+    return { refund: r.payment, updated: a.updated };
+  }
+  // برداشتن همه‌ی اختصاص‌ها به یک مقصد (حذف صورت‌حساب یا حذف بازگشت اعتبار): پول به اعتبار برمی‌گردد
+  function releaseTarget(payments, key, id) {
+    var out = [];
+    payments.forEach(function (p) {
+      var a = allocsOf(p); if (!a.some(function (x) { return x[key] === id; })) return;
+      var n = Object.assign({}, p, { alloc: a.filter(function (x) { return x[key] !== id; }).map(function (x) { return Object.assign({}, x); }) });
+      delete n.invoiceId; if (!n.kind) n.kind = 'payment'; out.push(n);
+    });
+    return out;
+  }
+  // اگر مبلغ صورت‌حساب کم شد و پرداختی‌اش بیشتر از آن است، اضافه (از آخرین پرداخت‌ها) به اعتبار برمی‌گردد
+  function trimInvoice(inv, payments) {
+    var over = invoiceStatus(inv, payments).overMinor, out = [];
+    if (!over) return out;
+    payments.filter(function (p) { return allocsOf(p).some(function (x) { return x.invoiceId === inv.id; }); }).sort(byPayDate).reverse().forEach(function (p) {
+      if (over <= 0) return;
+      var list = allocsOf(p).map(function (x) { return Object.assign({}, x); });
+      list.forEach(function (x) { if (x.invoiceId === inv.id && over > 0) { var c = Math.min(over, x.minor); x.minor -= c; over -= c; } });
+      var n = Object.assign({}, p, { alloc: list.filter(function (x) { return x.minor > 0; }) }); delete n.invoiceId; if (!n.kind) n.kind = 'payment';
+      out.push(n);
+    });
+    return out;
+  }
+  // تبدیل پرداخت‌های نسخه‌ی ۲.۰ به شکل تازه؛ اضافه‌پرداخت قدیمی اعتبار می‌شود
+  function migratePayments(invoices, payments) {
+    var invMap = {}, used = {}, out = [];
+    invoices.forEach(function (i) { invMap[i.id] = i; });
+    payments.forEach(function (p) { if (p.alloc) p.alloc.forEach(function (a) { if (a.invoiceId) used[a.invoiceId] = (used[a.invoiceId] || 0) + a.minor; }); });
+    payments.filter(function (p) { return !p.alloc && !isRefund(p); }).sort(byPayDate).forEach(function (p) {
+      var inv = invMap[p.invoiceId], m = 0;
+      if (inv) { m = Math.min(Math.max(0, inv.requestedMinor - (used[inv.id] || 0)), p.amountMinor); used[inv.id] = (used[inv.id] || 0) + m; }
+      var n = Object.assign({}, p, { kind: 'payment', clientId: p.clientId || (inv && inv.clientId), alloc: m ? [{ invoiceId: inv.id, minor: m }] : [] });
+      delete n.invoiceId; out.push(n);
+    });
+    return out;
+  }
+  // حساب هر مراجع به تفکیک ارز: due = طلب باز صورت‌حساب‌ها، credit = اعتبار آزاد
+  function clientAccounts(invoices, payments) {
+    var out = {};
+    function slot(cid, cur) { var c = out[cid] || (out[cid] = {}); return c[cur] || (c[cur] = { due: 0, credit: 0 }); }
+    invoices.forEach(function (inv) { var st = invoiceStatus(inv, payments); slot(inv.clientId, inv.currency).due += st.remainingMinor; if (st.overMinor) slot(inv.clientId, inv.currency).credit += st.overMinor; });
+    payments.forEach(function (p) { var u = unallocated(p); if (u > 0) slot(p.clientId, p.currency).credit += u; });
+    return out;
+  }
+  function clientBalances(invoices, payments) { // خالص: مثبت یعنی طلب، منفی یعنی بستانکاری مراجع
+    var acc = clientAccounts(invoices, payments), out = {};
+    Object.keys(acc).forEach(function (cid) { out[cid] = {}; Object.keys(acc[cid]).forEach(function (k) { out[cid][k] = acc[cid][k].due - acc[cid][k].credit; }); });
     return out;
   }
   function uninvoiced(sessions, abs, clientId) {
@@ -387,21 +501,33 @@
     });
     return r;
   }
+  // دریافتی در روز واریز با تومانِ نرخ همان روز (پیش‌پرداخت هم)؛ بازگشت اعتبار در روز خودش کم می‌شود.
   function receivedSummary(payments, from, to) {
-    var r = { total: 0, count: 0, byClient: {} };
+    var r = { total: 0, count: 0, refunds: 0, byClient: {} };
     payments.forEach(function (p) {
       if (p.date < from || p.date > to) return;
-      r.total += p.toman; r.count++; r.byClient[p.clientId] = (r.byClient[p.clientId] || 0) + p.toman;
+      var v = isRefund(p) ? -p.toman : p.toman;
+      r.total += v; if (isRefund(p)) r.refunds++; else r.count++;
+      r.byClient[p.clientId] = (r.byClient[p.clientId] || 0) + v;
     });
     return r;
   }
-  function invoiceText(inv, client) {
+  function invoiceText(inv, client, payments) {
     var lines = ['صورت‌حساب شماره ' + faNum(inv.no) + (client && client.name ? ' — ' + client.name : ''), 'تاریخ: ' + jDateStr(inv.issueDate, true) + ' (' + gDateStr(inv.issueDate) + ')', ''];
     inv.items.forEach(function (x) {
       lines.push('• ' + weekdayName(x.date) + ' ' + jDateStr(x.date) + ' (' + gDateStr(x.date) + ')، ' + faNum(x.minutes) + ' دقیقه' + (x.label === 'برگزارشده' || x.label === 'پیش‌رو' ? '' : '، ' + x.label) + ': ' + money(x.amount) + ' تومان');
     });
     lines.push('', 'جمع: ' + money(inv.tomanTotal) + ' تومان');
     if (inv.currency !== 'TMN') lines.push('معادل: ' + fmtCur(inv.requestedMinor, inv.currency) + ' (نرخ ' + money(inv.rate) + ' تومان)');
+    if (payments) {
+      var st = invoiceStatus(inv, payments), credit = creditOf(payments, inv.clientId, inv.currency);
+      if (st.paidMinor) {
+        var fc = st.parts.filter(function (x) { return paidFromCredit(x.payment, inv); }).length;
+        lines.push('پرداخت‌شده' + (!fc ? '' : fc === st.parts.length ? ' از پیش‌پرداخت' : ' (از جمله از پیش‌پرداخت)') + ': ' + fmtCur(st.paidMinor, inv.currency));
+        lines.push(st.remainingMinor ? 'مانده‌ی قابل پرداخت: ' + fmtCur(st.remainingMinor, inv.currency) : 'این صورت‌حساب تسویه شده است.');
+      }
+      if (credit > 0) lines.push('اعتبار باقی‌مانده‌ی شما: ' + fmtCur(credit, inv.currency));
+    }
     return lines.join('\n');
   }
 
@@ -439,9 +565,22 @@
       if (!v || typeof v.id !== 'string' || !cids[v.clientId] || !Array.isArray(v.items) || !(v.rate > 0) || !CUR[v.currency]) return { ok: false, error: 'اطلاعات یک صورت‌حساب ناقص است.' };
       iids[v.id] = 1;
     }
+    var pids = {};
+    for (i = 0; i < payments.length; i++) if (payments[i] && payments[i].kind === 'refund') pids[payments[i].id] = 1;
     for (i = 0; i < payments.length; i++) {
       var p = payments[i];
-      if (!p || typeof p.id !== 'string' || !iids[p.invoiceId] || !(p.amountMinor > 0) || !(p.rate > 0)) return { ok: false, error: 'اطلاعات یک پرداخت ناقص است.' };
+      if (!p || typeof p.id !== 'string' || !(p.amountMinor > 0) || !(p.rate > 0)) return { ok: false, error: 'اطلاعات یک پرداخت ناقص است.' };
+      if (p.alloc || p.kind) { // شکل تازه
+        if (!cids[p.clientId] || !CUR[p.currency]) return { ok: false, error: 'اطلاعات یک پرداخت ناقص است.' };
+        var al = p.alloc || [], sum = 0;
+        if (!Array.isArray(al)) return { ok: false, error: 'اطلاعات یک پرداخت ناقص است.' };
+        for (var j = 0; j < al.length; j++) {
+          var a = al[j];
+          if (!a || !(a.minor > 0) || !(a.invoiceId ? iids[a.invoiceId] : pids[a.refundId])) return { ok: false, error: 'اختصاص یک پرداخت به صورت‌حساب نامعتبر است.' };
+          sum += a.minor;
+        }
+        if (sum > p.amountMinor) return { ok: false, error: 'اختصاص یک پرداخت از مبلغش بیشتر است.' };
+      } else if (!iids[p.invoiceId]) return { ok: false, error: 'اطلاعات یک پرداخت ناقص است.' };
     }
     return { ok: true, counts: { clients: clients.length, sessions: sessions.length, invoices: invoices.length, payments: payments.length }, exportedAt: o.exportedAt };
   }
@@ -530,7 +669,7 @@
       if (s.status === 'held') { r.held++; r.minutes += s.minutes; r.earned += s.amount; }
       else if (isAbsence(s) && chargeInfo(s, abs).kind === 'charged') r.earned += s.amount;
     });
-    payments.forEach(function (p) { var r = map[p.date]; if (r) { r.received += p.toman; r.payments++; } });
+    payments.forEach(function (p) { var r = map[p.date]; if (r) { r.received += isRefund(p) ? -p.toman : p.toman; r.payments++; } });
     return out;
   }
 
@@ -567,7 +706,9 @@
     CUR: CUR, curInfo: curInfo, tomanToMinor: tomanToMinor, minorToToman: minorToToman, fmtCur: fmtCur, parseMinor: parseMinor,
     itemCharge: itemCharge, invoiceable: invoiceable, buildInvoice: buildInvoice, removeInvoiceItem: removeInvoiceItem,
     nextInvoiceNo: nextInvoiceNo, makePayment: makePayment, fxDiff: fxDiff, invoiceStatus: invoiceStatus, INV_STATUS: INV_STATUS,
-    clientBalances: clientBalances, uninvoiced: uninvoiced, receivedSummary: receivedSummary, invoiceText: invoiceText,
+    clientBalances: clientBalances, clientAccounts: clientAccounts, uninvoiced: uninvoiced,
+    isRefund: isRefund, allocsOf: allocsOf, paidFromCredit: paidFromCredit, unallocated: unallocated, creditOf: creditOf, allocateCredit: allocateCredit, applyCredit: applyCredit,
+    distributePayment: distributePayment, makeRefund: makeRefund, releaseTarget: releaseTarget, trimInvoice: trimInvoice, migratePayments: migratePayments, receivedSummary: receivedSummary, invoiceText: invoiceText,
     normFa: normFa, matchClient: matchClient, rankClients: rankClients, toMinutes: toMinutes, findClashes: findClashes,
     layoutDay: layoutDay, timelineBounds: timelineBounds, dailyBreakdown: dailyBreakdown
   };
