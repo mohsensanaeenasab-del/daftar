@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6f68">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>دفتر جلسات</title>
+<style>
+:root{--bg:#f5f3ee;--card:#fff;--ink:#1e2a2c;--muted:#6a7477;--line:#e3dfd6;--accent:#2f6f68;--accent-ink:#fff;--soft:#e7efed;--warn:#8a500e;--warn-bg:#fcefd9;--danger:#a2392f;--held:#2f6f68;--late:#b9771f;--ns:#a2392f;--sched:#7b8aa8}
+@media (prefers-color-scheme:dark){:root{--bg:#111616;--card:#1a2121;--ink:#e5ebe9;--muted:#98a4a2;--line:#2a3434;--accent:#5fb3a8;--accent-ink:#0c1313;--soft:#1f2c2a;--warn:#f0b25c;--warn-bg:#2d2415;--danger:#ef8a7f;--held:#5fb3a8;--late:#f0b25c;--ns:#ef8a7f;--sched:#8fa0c8}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0}
+body{font-family:Vazirmatn,"Noto Sans Arabic","Segoe UI",Tahoma,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.7;padding-bottom:calc(80px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
+.top h1{margin:0;font-size:20px;line-height:1.5}.top div{color:var(--muted);font-size:14px}
+main{max-width:640px;margin:0 auto;padding:10px 14px 74px}
+.sec{font-size:15px;margin:18px 2px 8px;color:var(--muted);font-weight:600}.sec.today{color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px}
+.card.pad{padding:16px}.card h3{margin:0 0 8px;font-size:16px}
+.sess,.client{cursor:pointer}.sess{border-inline-start:4px solid var(--sched)}
+.st-held{border-inline-start-color:var(--held)}.st-late_cancel{border-inline-start-color:var(--late)}.st-no_show{border-inline-start-color:var(--ns)}
+.r1{display:flex;gap:10px;align-items:center}.r1 .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm{font-size:17px}
+.chip{font-size:12px;padding:1px 9px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.st-held .chip{background:var(--held);color:var(--accent-ink)}.st-late_cancel .chip{background:var(--late);color:#fff}.st-no_show .chip{background:var(--ns);color:#fff}
+.r2{color:var(--muted);font-size:14px}.r2 b{color:var(--ink);font-weight:600}
+.flag,.banner{margin-top:8px;background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:6px 10px;font-size:13.5px}
+.banner{margin:4px 0 10px}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btn{font:inherit;border:0;border-radius:10px;padding:9px 14px;background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;text-align:center;line-height:1.5}
+.btn.sm{padding:5px 12px;font-size:14px}.btn.ghost{background:var(--soft);color:var(--ink)}.btn.danger{color:var(--danger)}.btn.block{display:block;width:100%;margin:6px 0 14px}
+.fab{position:fixed;left:18px;bottom:calc(86px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:18px;border:0;background:var(--accent);color:var(--accent-ink);font-size:30px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.2);z-index:6}
+.tabs{position:fixed;bottom:0;right:0;left:0;z-index:7;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{flex:1;border:0;background:none;font:inherit;font-size:12px;color:var(--muted);padding:8px 0 9px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.tabs button.on{color:var(--accent);font-weight:700}.tabs svg{width:24px;height:24px}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 16px calc(22px + env(safe-area-inset-bottom))}
+.sh-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}.sh-head h2{margin:0;font-size:18px}
+.x{border:0;background:var(--soft);color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:16px;flex:none}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 12px;font-size:14.5px}.kv dt{color:var(--muted)}.kv dd{margin:0}
+.segs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.seg{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:9px 6px}
+.seg.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.fld{display:block;margin:0 0 12px}.fld>span{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+input,select,textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input[type=checkbox]{width:auto;margin-top:6px}textarea{line-height:1.8}
+.jdp{display:flex;gap:6px;align-items:center}.jdp select{flex:1;padding:10px 6px}.jdp-wd{white-space:nowrap;color:var(--muted);font-size:14px;min-width:62px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
+.chipbtn{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:3px 13px}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;font-size:14.5px}
+.radio{display:flex;gap:8px}.radio label{flex:1}.radio input{position:absolute;opacity:0}
+.radio span{display:block;text-align:center;border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--card)}
+.radio input:checked+span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.preview{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}.preview:empty{display:none}
+.line{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}.line:last-child{border-bottom:0}
+.muted{color:var(--muted)}.small{font-size:13.5px}.center{text-align:center}
+.empty{text-align:center;padding:22px 10px;color:var(--muted)}
+.weeknav{display:flex;gap:6px;justify-content:space-between;margin-bottom:4px}.weeknav .btn{flex:1}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(152px + env(safe-area-inset-bottom));background:#1e2a2c;color:#fff;padding:8px 18px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+#update{position:fixed;top:0;right:0;left:0;z-index:30;background:var(--accent);color:var(--accent-ink);padding:calc(8px + env(safe-area-inset-top)) 14px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+#update button{font:inherit;border:0;border-radius:8px;padding:4px 12px;background:var(--accent-ink);color:var(--accent);font-weight:700}
+</style>
+</head>
+<body>
+<header class="top"><h1 id="title">دفتر جلسات</h1><div id="subtitle"></div></header>
+<main id="main"><p class="empty">در حال بارگذاری…</p></main>
+<button class="fab" id="fab" data-act="new-session" aria-label="جلسه‌ی جدید" hidden>+</button>
+<nav class="tabs">
+  <button data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.9" fill="currentColor" stroke="none"/></svg>امروز</button>
+  <button data-tab="week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 13.8h1.5M11.2 13.8h1.6M15 13.8h1.5M7.5 16.8h1.5M11.2 16.8h1.6"/></svg>هفته</button>
+  <button data-tab="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>مراجعین</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>تنظیمات</button>
+</nav>
+<div id="overlay" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast" role="status"></div>
+<div id="update" hidden><span>نسخه‌ی تازه‌ی برنامه آماده است.</span><button data-act="reload">بارگذاری</button></div>
+
+<script src="logic.js"></script>
+<script>
+(function () {
+'use strict';
+var L = window.Logic, fa = L.faNum, money = L.money;
+var $ = function (s, el) { return (el || document).querySelector(s); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function uid() { return (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+
+/* ===== IndexedDB ===== */
+var DB_NAME = 'daftar-jalasat', DB_VER = 1, db;
+function openDB() {
+  return new Promise(function (res, rej) {
+    var r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = function () {
+      var d = r.result;
+      if (!d.objectStoreNames.contains('settings')) d.createObjectStore('settings', { keyPath: 'key' });
+      ['clients', 'sessions', 'series', 'invoices', 'payments'].forEach(function (n) {
+        if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' });
+      });
+    };
+    r.onsuccess = function () { res(r.result); };
+    r.onerror = function () { rej(r.error); };
+    r.onblocked = function () { rej(new Error('blocked')); };
+  });
+}
+function getAll(store) {
+  return new Promise(function (res, rej) {
+    var r = db.transaction(store).objectStore(store).getAll();
+    r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
+  });
+}
+// همه‌ی نوشتن‌ها در یک تراکنش: یا همه ذخیره می‌شود یا هیچ‌کدام.
+function commit(puts, dels) {
+  puts = puts || {}; dels = dels || {};
+  var stores = Object.keys(puts).concat(Object.keys(dels)).filter(function (v, i, a) { return a.indexOf(v) === i; });
+  if (!stores.length) return Promise.resolve();
+  return new Promise(function (res, rej) {
+    var tx = db.transaction(stores, 'readwrite');
+    Object.keys(puts).forEach(function (st) { puts[st].forEach(function (o) { tx.objectStore(st).put(o); }); });
+    Object.keys(dels).forEach(function (st) { dels[st].forEach(function (id) { tx.objectStore(st).delete(id); }); });
+    tx.oncomplete = function () { res(); };
+    tx.onerror = function () { rej(tx.error); };
+    tx.onabort = function () { rej(tx.error || new Error('abort')); };
+  }).catch(function (e) { toast('خطا در ذخیره: ' + (e && e.message || e)); throw e; });
+}
+
+/* ===== وضعیت ===== */
+var S = { settings: null, clients: [], sessions: [], series: [], tab: 'today', week: null, abs: {} };
+function today() { return L.todayTehran(); }
+function client(id) { for (var i = 0; i < S.clients.length; i++) if (S.clients[i].id === id) return S.clients[i]; return null; }
+function sess(id) { for (var i = 0; i < S.sessions.length; i++) if (S.sessions[i].id === id) return S.sessions[i]; return null; }
+function seriesOf(id) { for (var i = 0; i < S.series.length; i++) if (S.series[i].id === id) return S.series[i]; return null; }
+function seriesActive(id) { var x = seriesOf(id); return !!(x && x.active); }
+
+var COMMON_TZ = [['Europe/London', 'لندن'], ['Europe/Dublin', 'دوبلین'], ['Europe/Berlin', 'آلمان (برلین)'], ['Europe/Paris', 'پاریس'],
+  ['Europe/Amsterdam', 'آمستردام'], ['Europe/Brussels', 'بروکسل'], ['Europe/Vienna', 'وین'], ['Europe/Zurich', 'زوریخ'],
+  ['Europe/Rome', 'رم'], ['Europe/Madrid', 'مادرید'], ['Europe/Stockholm', 'استکهلم'], ['Europe/Oslo', 'اسلو'],
+  ['Europe/Copenhagen', 'کپنهاگ'], ['Europe/Helsinki', 'هلسینکی'], ['Europe/Istanbul', 'استانبول'], ['Asia/Dubai', 'دبی'],
+  ['Asia/Yerevan', 'ایروان'], ['America/Toronto', 'تورنتو / مونترال'], ['America/Vancouver', 'ونکوور'],
+  ['America/New_York', 'نیویورک / واشنگتن'], ['America/Chicago', 'شیکاگو / تگزاس'], ['America/Denver', 'دنور'],
+  ['America/Los_Angeles', 'لس‌آنجلس / کالیفرنیا'], ['America/Phoenix', 'آریزونا'], ['Australia/Sydney', 'سیدنی'],
+  ['Australia/Melbourne', 'ملبورن'], ['Australia/Perth', 'پرت'], ['Pacific/Auckland', 'اوکلند'], ['Asia/Kuala_Lumpur', 'کوالالامپور']];
+var PLATFORMS = ['Google Meet', 'Zoom', 'Skype', 'WhatsApp', 'Telegram', 'Microsoft Teams', 'سایر'];
+function tzLabel(tz) { for (var i = 0; i < COMMON_TZ.length; i++) if (COMMON_TZ[i][0] === tz) return COMMON_TZ[i][1]; return String(tz).split('/').pop().replace(/_/g, ' '); }
+function linkHref(l) { l = (l || '').trim(); if (!l) return ''; if (/^https?:\/\//i.test(l)) return l; if (/^[\w-]+(\.[\w-]+)+(\/|$)/.test(l)) return 'https://' + l; return ''; }
+function curName(c) { return c === 'EUR' ? 'یورو' : 'دلار'; }
+
+/* ===== رابط مشترک ===== */
+var toastT;
+function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 2300); }
+var sheetOpen = false;
+function openSheet(html) {
+  $('#sheet').innerHTML = html; $('#overlay').hidden = false; $('#sheet').scrollTop = 0;
+  if (!sheetOpen) { sheetOpen = true; history.pushState({ sheet: 1 }, ''); }
+}
+function closeSheet() { if (sheetOpen) history.back(); }
+window.addEventListener('popstate', function () { if (sheetOpen) { sheetOpen = false; $('#overlay').hidden = true; $('#sheet').innerHTML = ''; } });
+$('#overlay').addEventListener('click', function (e) { if (e.target.id === 'overlay') closeSheet(); });
+
+function chargeLabel(ci, s) {
+  switch (ci.kind) {
+    case 'expected': case 'held': return money(s.amount) + ' تومان';
+    case 'free': return 'رایگان (سهمیه‌ی ' + fa(ci.index) + ' از ۳)';
+    case 'charged': return money(s.amount) + ' تومان · مورد ' + fa(ci.index) + '، پولی';
+    case 'forgiven': return 'بخشیده‌شده (رایگان)';
+  }
+  return '';
+}
+function shiftHtml(shift) {
+  if (!shift) return '';
+  var d = shift.now - shift.prev, amt = Math.abs(d) === 60 ? 'یک ساعت' : fa(Math.abs(d)) + ' دقیقه';
+  return '<div class="flag">⚠ تغییر ساعت در منطقه‌ی مراجع: ساعت محلی او ' + amt + (d > 0 ? ' دیرتر' : ' زودتر') +
+    ' از هفته‌ی قبل است (اکنون ' + L.fmtOffset(shift.now) + ').</div>';
+}
+
+/* ===== نماها ===== */
+function sessionCard(s) {
+  var c = client(s.clientId) || { name: '(حذف‌شده)', tz: L.TEHRAN }, lv = L.clientLocal(s, c.tz);
+  var local = (lv.date === s.date ? '' : L.weekdayName(lv.date) + ' ') + fa(lv.time);
+  var ci = L.chargeInfo(s, S.abs), href = linkHref(c.link);
+  return '<article class="card sess st-' + s.status + '" data-act="session" data-id="' + s.id + '">' +
+    '<div class="r1"><b class="tm">' + fa(s.time) + '–' + fa(L.endTime(s.time, s.minutes)) + '</b><span class="nm">' + esc(c.name) + '</span><span class="chip">' + L.STATUS[s.status] + '</span></div>' +
+    '<div class="r2">به وقت مراجع: <b>' + local + '</b> · ' + esc(tzLabel(c.tz)) + '</div>' +
+    '<div class="r2">' + fa(s.minutes) + ' دقیقه · ' + chargeLabel(ci, s) + (s.seriesId ? ' · ↻ هفتگی' : '') + '</div>' +
+    shiftHtml(L.dstShift(s, c.tz)) +
+    '<div class="acts"><button class="btn sm" data-act="copy" data-id="' + s.id + '">کپی یادآوری</button>' +
+    (href ? '<a class="btn sm ghost" href="' + esc(href) + '" target="_blank" rel="noopener" data-act="link">ورود به جلسه</a>' : '') + '</div></article>';
+}
+function daySessions(d) { return S.sessions.filter(function (s) { return s.date === d; }).sort(L.bySortKey); }
+
+function viewToday() {
+  var t = today(), tm = L.addDays(t, 1), a = daySessions(t), b = daySessions(tm), h = '';
+  if (!S.clients.length) h += '<div class="empty">برای شروع، اول یک مراجع اضافه کن.<br><br><button class="btn" data-act="new-client">افزودن مراجع</button></div>';
+  h += '<h2 class="sec today">امروز</h2>' + (a.length ? a.map(sessionCard).join('') : '<p class="muted small">جلسه‌ای برای امروز ثبت نشده.</p>');
+  h += '<h2 class="sec">فردا · ' + L.weekdayName(tm) + ' ' + L.jDateStr(tm) + '</h2>' + (b.length ? b.map(sessionCard).join('') : '<p class="muted small">جلسه‌ای برای فردا ثبت نشده.</p>');
+  return { title: 'امروز', sub: L.weekdayName(t) + ' ' + L.jDateStr(t, true), html: h };
+}
+function viewWeek() {
+  var t = today(), ws = S.week || L.weekStart(t), we = L.addDays(ws, 6), h = '', n = 0, flagged = 0;
+  h += '<div class="weeknav"><button class="btn ghost sm" data-act="week" data-d="-7">هفته‌ی قبل</button><button class="btn ghost sm" data-act="week" data-d="0">این هفته</button><button class="btn ghost sm" data-act="week" data-d="7">هفته‌ی بعد</button></div>';
+  var body = '';
+  for (var i = 0; i < 7; i++) {
+    var d = L.addDays(ws, i), list = daySessions(d);
+    n += list.length;
+    list.forEach(function (s) { var c = client(s.clientId); if (c && L.dstShift(s, c.tz)) flagged++; });
+    body += '<h2 class="sec' + (d === t ? ' today' : '') + '">' + L.weekdayName(d) + ' ' + L.jDateStr(d) + '</h2>' +
+      (list.length ? list.map(sessionCard).join('') : '<p class="muted small">—</p>');
+  }
+  if (flagged) h += '<div class="banner">⚠ این هفته ساعت محلی ' + fa(flagged) + ' جلسه به‌خاطر تغییر ساعت تابستانی/زمستانی جابه‌جا شده است.</div>';
+  return { title: 'هفته', sub: L.jDateStr(ws) + ' تا ' + L.jDateStr(we, true) + ' · ' + fa(n) + ' جلسه', html: h + body };
+}
+function viewClients() {
+  var act = S.clients.filter(function (c) { return !c.archived; }), arch = S.clients.filter(function (c) { return c.archived; });
+  function row(c) {
+    var q = L.quotaStatus(c.id, S.sessions);
+    return '<article class="card client" data-act="client" data-id="' + c.id + '"><div class="r1"><b class="nm">' + esc(c.name) + '</b><span class="chip">' + curName(c.currency) + '</span></div>' +
+      '<div class="r2">' + esc(tzLabel(c.tz)) + (c.platform ? ' · ' + esc(c.platform) : '') + ' · غیبت/لغو رایگان: ' + fa(q.used) + ' از ۳' + (q.charged ? ' · پولی: ' + fa(q.charged) : '') + '</div></article>';
+  }
+  var h = '<button class="btn block" data-act="new-client">+ مراجع جدید</button>' + act.map(row).join('');
+  if (!S.clients.length) h += '<p class="muted center">هنوز مراجعی ثبت نشده.</p>';
+  if (arch.length) h += '<h2 class="sec">بایگانی</h2>' + arch.map(row).join('');
+  return { title: 'مراجعین', sub: fa(act.length) + ' مراجع فعال', html: h };
+}
+function viewSettings() {
+  var st = S.settings;
+  var h = '<section class="card pad"><label class="fld"><span>تعرفه‌ی پیش‌فرض (تومان برای ۶۰ دقیقه)</span><input id="set-rate" inputmode="numeric" value="' + money(st.defaultRate) + '"></label>' +
+    '<p class="muted small">تغییر تعرفه فقط مبلغ جلسه‌های برنامه‌ریزی‌شده‌ی امروز به بعد را عوض می‌کند. جلسه‌های گذشته و مراجعِ دارای تعرفه‌ی اختصاصی دست نمی‌خورند.</p>' +
+    '<button class="btn" data-act="save-rate">ذخیره‌ی تعرفه</button></section>' +
+    '<section class="card pad"><label class="fld"><span>متن پیام یادآوری</span><textarea id="set-tpl" rows="5">' + esc(st.reminderTemplate) + '</textarea></label>' +
+    '<p class="muted small">جای‌گذارها: {روز} {تاریخ} {تاریخ_میلادی} {ساعت} {مدت} {لینک} {پلتفرم} {نام}. روز، تاریخ و ساعت به وقت محلی مراجع پر می‌شوند.</p>' +
+    '<div class="acts"><button class="btn" data-act="save-tpl">ذخیره‌ی متن</button><button class="btn ghost" data-act="reset-tpl">متن پیش‌فرض</button></div></section>' +
+    '<section class="card pad"><h3>ذخیره‌سازی</h3><p id="persist" class="small">در حال بررسی…</p>' +
+    '<p class="muted small">همه‌ی داده فقط روی همین گوشی و در همین مرورگر می‌ماند. پشتیبان‌گیری و بازیابی در مرحله‌ی ۳ اضافه می‌شود.</p>' +
+    '<button class="btn ghost" data-act="persist">درخواست ذخیره‌ی پایدار</button></section>' +
+    '<p class="muted small center">دفتر جلسات · مرحله‌ی ۱ · ' + fa(S.clients.length) + ' مراجع، ' + fa(S.sessions.length) + ' جلسه</p>';
+  setTimeout(showPersist, 0);
+  return { title: 'تنظیمات', sub: '', html: h };
+}
+function render() {
+  S.abs = L.computeAbsences(S.sessions);
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === S.tab); });
+  $('#fab').hidden = !(S.tab === 'today' || S.tab === 'week') || !S.clients.length;
+  var v = { today: viewToday, week: viewWeek, clients: viewClients, settings: viewSettings }[S.tab]();
+  $('#title').textContent = v.title; $('#subtitle').textContent = v.sub; $('#main').innerHTML = v.html;
+}
+
+/* ===== برگه‌ی جلسه ===== */
+function openSession(id) {
+  var s = sess(id); if (!s) return;
+  S.abs = L.computeAbsences(S.sessions);
+  var c = client(s.clientId) || { name: '—', tz: L.TEHRAN }, lv = L.clientLocal(s, c.tz), ci = L.chargeInfo(s, S.abs);
+  var q = L.quotaStatus(s.clientId, S.sessions);
+  var segs = ['scheduled', 'held', 'late_cancel', 'no_show'].map(function (k) {
+    return '<button class="seg' + (s.status === k ? ' on' : '') + '" data-act="status" data-id="' + s.id + '" data-v="' + k + '">' + L.STATUS[k] + '</button>';
+  }).join('');
+  var h = '<div class="sh-head"><h2>' + esc(c.name) + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
+    '<dl class="kv"><dt>تهران</dt><dd>' + L.weekdayName(s.date) + ' ' + L.jDateStr(s.date, true) + ' · ' + fa(s.time) + ' تا ' + fa(L.endTime(s.time, s.minutes)) + '</dd>' +
+    '<dt>وقت مراجع</dt><dd>' + L.weekdayName(lv.date) + ' ' + L.jDateStr(lv.date) + ' · ' + fa(lv.time) + '<br><span class="muted small">' + esc(tzLabel(c.tz)) + '، ' + L.fmtOffset(L.offsetDiff(L.sessionUtc(s), c.tz)) + '</span></dd>' +
+    '<dt>مدت</dt><dd>' + fa(s.minutes) + ' دقیقه</dd>' +
+    '<dt>مبلغ جلسه</dt><dd>' + money(s.amount) + ' تومان<br><span class="muted small">تعرفه‌ی ' + money(s.rateUsed) + '، مقدار دقیق ' + money(Math.round(L.exactAmount(s.rateUsed, s.minutes))) + '</span></dd>' +
+    '<dt>حساب‌شدنی</dt><dd><b>' + (ci.kind === 'expected' ? money(s.amount) + ' تومان (پس از برگزاری)' : chargeLabel(ci, s)) + '</b></dd></dl>' +
+    shiftHtml(L.dstShift(s, c.tz)) +
+    '<div class="segs">' + segs + '</div>';
+  if (L.isAbsence(s)) {
+    h += '<p class="small">سهمیه‌ی این مراجع در کل درمان: ' + fa(q.used) + ' از ۳ مصرف‌شده' + (q.forgiven ? ' · ' + fa(q.forgiven) + ' بخشیده‌شده' : '') + (q.charged ? ' · ' + fa(q.charged) + ' پولی' : '') + '.</p>' +
+      '<button class="btn ' + (s.forgiven ? 'ghost' : '') + '" data-act="forgive" data-id="' + s.id + '">' + (s.forgiven ? 'لغو بخشش' : 'بخشیدن این مورد') + '</button>' +
+      '<p class="muted small">مورد بخشیده‌شده از سهمیه‌ی سه‌تایی کم نمی‌کند.</p>';
+  }
+  h += '<div class="acts"><button class="btn" data-act="copy" data-id="' + s.id + '">کپی یادآوری</button>' +
+    (navigator.share ? '<button class="btn ghost" data-act="share" data-id="' + s.id + '">ارسال یادآوری…</button>' : '') +
+    '<button class="btn ghost" data-act="edit-session" data-id="' + s.id + '">ویرایش</button>' +
+    '<button class="btn ghost danger" data-act="del-session" data-id="' + s.id + '">حذف جلسه</button>' +
+    (s.seriesId && seriesActive(s.seriesId) ? '<button class="btn ghost danger" data-act="stop-series" data-id="' + s.id + '">توقف تکرار از این جلسه</button>' : '') +
+    '</div><p class="muted small">لغو به‌موقع را با «حذف جلسه» ثبت کن.</p>';
+  openSheet(h);
+}
+
+function range(a, b) { var r = []; for (var i = a; i <= b; i++) r.push(i); return r; }
+function jDatePicker(date) {
+  var j = L.toJalali(date), ty = L.toJalali(today()).jy;
+  var years = [ty - 1, ty, ty + 1, ty + 2]; if (years.indexOf(j.jy) < 0) years.unshift(j.jy);
+  return '<div class="jdp"><select data-part="d" aria-label="روز">' + range(1, 31).map(function (d) { return '<option value="' + d + '"' + (d === j.jd ? ' selected' : '') + '>' + fa(d) + '</option>'; }).join('') + '</select>' +
+    '<select data-part="m" aria-label="ماه">' + L.J_MONTHS.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === j.jm ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select>' +
+    '<select data-part="y" aria-label="سال">' + years.map(function (y) { return '<option value="' + y + '"' + (y === j.jy ? ' selected' : '') + '>' + fa(y) + '</option>'; }).join('') + '</select>' +
+    '<span class="jdp-wd"></span></div>';
+}
+function readJdp(form) {
+  var g = function (p) { return form.querySelector('.jdp [data-part=' + p + ']'); };
+  var y = +g('y').value, m = +g('m').value, d = +g('d').value, ml = L.jMonthLength(y, m);
+  if (d > ml) { d = ml; g('d').value = String(ml); }
+  return L.fromJalali(y, m, d);
+}
+function toMin(t) { var a = t.split(':'); return +a[0] * 60 + +a[1]; }
+
+function openSessionForm(id, preset) {
+  var s = id ? sess(id) : null;
+  var list = S.clients.filter(function (c) { return !c.archived || (s && c.id === s.clientId); });
+  if (!list.length) { toast('اول یک مراجع اضافه کن'); openClientForm(null); return; }
+  preset = preset || {};
+  var date = s ? s.date : preset.date || today(), time = s ? s.time : S.settings.lastTime || '18:00', minutes = s ? s.minutes : 60;
+  var h = '<div class="sh-head"><h2>' + (s ? 'ویرایش جلسه' : 'جلسه‌ی جدید') + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
+    '<form id="sf" data-id="' + (s ? s.id : '') + '" autocomplete="off">' +
+    '<label class="fld"><span>مراجع</span><select name="client"' + (s ? ' disabled' : '') + '>' + list.map(function (c) {
+      var sel = s ? s.clientId === c.id : preset.clientId === c.id;
+      return '<option value="' + c.id + '"' + (sel ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    }).join('') + '</select></label>' +
+    '<div class="fld"><span>تاریخ (به وقت تهران)</span>' + jDatePicker(date) + '</div>' +
+    '<label class="fld"><span>ساعت شروع (به وقت تهران)</span><input type="time" name="time" value="' + time + '" required></label>' +
+    '<label class="fld"><span>مدت (دقیقه)</span><input name="minutes" inputmode="numeric" value="' + fa(minutes) + '" required></label>' +
+    '<div class="chips">' + [45, 50, 60, 65, 75, 90].map(function (m) { return '<button type="button" class="chipbtn" data-min="' + m + '">' + fa(m) + '</button>'; }).join('') + '</div>' +
+    (s ? '' : '<label class="chk"><input type="checkbox" name="repeat"> <span>تکرار هفتگی (جلسه‌های ۸ هفته‌ی آینده ساخته و خودکار تمدید می‌شوند)</span></label>') +
+    (s && s.seriesId && seriesActive(s.seriesId) ? '<label class="chk"><input type="checkbox" name="applySeries"> <span>ساعت و مدت را روی جلسه‌های بعدیِ این تکرار هم اعمال کن</span></label>' : '') +
+    '<div class="preview" id="sf-prev"></div><button class="btn block" type="submit">ذخیره</button></form>';
+  openSheet(h);
+  sessionPreview($('#sf'));
+}
+function sessionPreview(form) {
+  var s = form.dataset.id ? sess(form.dataset.id) : null, c = client(form.elements.client.value);
+  var date = readJdp(form), time = form.elements.time.value, minutes = L.parseIntInput(form.elements.minutes.value);
+  form.querySelector('.jdp-wd').textContent = L.weekdayName(date);
+  var prev = $('#sf-prev', form);
+  if (!c || !/^\d\d:\d\d$/.test(time)) { prev.innerHTML = ''; return; }
+  var tmp = { id: '_', date: date, time: time, minutes: minutes > 0 ? minutes : 0 }, lv = L.clientLocal(tmp, c.tz);
+  var rate = s ? s.rateUsed : L.effectiveRate(c, S.settings), amt = minutes > 0 ? L.sessionAmount(rate, minutes) : 0;
+  var st = toMin(time), en = st + (minutes > 0 ? minutes : 0);
+  var clash = S.sessions.filter(function (x) {
+    if (x.date !== date || (s && x.id === s.id)) return false;
+    var a = toMin(x.time); return a < en && st < a + x.minutes;
+  })[0];
+  prev.innerHTML = 'به وقت مراجع: <b>' + L.weekdayName(lv.date) + ' ' + L.jDateStr(lv.date) + ' · ' + fa(lv.time) + '</b> <span class="muted">(' + esc(tzLabel(c.tz)) + ')</span><br>' +
+    'مبلغ: <b>' + money(amt) + ' تومان</b> <span class="muted">(تعرفه‌ی ' + money(rate) + ')</span>' +
+    (L.dstShift(tmp, c.tz) ? '<br>⚠ در این هفته ساعت منطقه‌ی مراجع نسبت به هفته‌ی قبل عوض می‌شود.' : '') +
+    (clash ? '<br>⚠ تداخل با جلسه‌ی ' + esc((client(clash.clientId) || {}).name) + ' ساعت ' + fa(clash.time) : '');
+}
+function saveSession(form) {
+  var s = form.dataset.id ? sess(form.dataset.id) : null;
+  var date = readJdp(form), time = form.elements.time.value, minutes = L.parseIntInput(form.elements.minutes.value);
+  if (!/^\d\d:\d\d$/.test(time)) return toast('ساعت شروع را وارد کن');
+  if (!(minutes >= 5 && minutes <= 600)) return toast('مدت جلسه باید بین ۵ تا ۶۰۰ دقیقه باشد');
+  var puts = { sessions: [] };
+  if (!s) {
+    var c = client(form.elements.client.value), rate = L.effectiveRate(c, S.settings);
+    if (form.elements.repeat && form.elements.repeat.checked) {
+      var ser = { id: uid(), clientId: c.id, startDate: date, time: time, minutes: minutes, active: true, generatedUntil: null, createdAt: Date.now() };
+      var r = L.buildSeriesSessions(ser, c, S.settings, today(), uid);
+      ser.generatedUntil = r.generatedUntil;
+      puts.series = [ser]; puts.sessions = r.sessions;
+    } else {
+      puts.sessions = [{ id: uid(), clientId: c.id, seriesId: null, date: date, time: time, minutes: minutes, rateUsed: rate,
+        amount: L.sessionAmount(rate, minutes), status: 'scheduled', forgiven: false, createdAt: Date.now() }];
+    }
+    S.settings.lastTime = time; puts.settings = [S.settings];
+    return commit(puts).then(function () {
+      if (puts.series) S.series.push(puts.series[0]);
+      Array.prototype.push.apply(S.sessions, puts.sessions);
+      closeSheet(); render(); toast(puts.sessions.length > 1 ? fa(puts.sessions.length) + ' جلسه‌ی هفتگی ساخته شد' : 'جلسه ثبت شد');
+    });
+  }
+  var upd = Object.assign({}, s, { date: date, time: time, minutes: minutes, amount: L.sessionAmount(s.rateUsed, minutes) });
+  puts.sessions.push(upd);
+  var serUpd = null;
+  if (form.elements.applySeries && form.elements.applySeries.checked) {
+    serUpd = Object.assign({}, seriesOf(s.seriesId), { time: time, minutes: minutes });
+    puts.series = [serUpd];
+    S.sessions.forEach(function (x) {
+      if (x.seriesId === s.seriesId && x.id !== s.id && x.status === 'scheduled' && x.date > s.date && !x.invoiceId)
+        puts.sessions.push(Object.assign({}, x, { time: time, minutes: minutes, amount: L.sessionAmount(x.rateUsed, minutes) }));
+    });
+  }
+  return commit(puts).then(function () {
+    puts.sessions.forEach(function (n) { Object.assign(sess(n.id), n); });
+    if (serUpd) Object.assign(seriesOf(serUpd.id), serUpd);
+    render(); openSession(s.id); toast('ذخیره شد' + (puts.sessions.length > 1 ? ' · ' + fa(puts.sessions.length - 1) + ' جلسه‌ی بعدی هم' : ''));
+  });
+}
+function setStatus(id, v) {
+  var s = sess(id), upd = Object.assign({}, s, { status: v });
+  if (!L.isAbsence(upd)) upd.forgiven = false;
+  commit({ sessions: [upd] }).then(function () { Object.assign(s, upd); render(); openSession(id); });
+}
+function toggleForgive(id) {
+  var s = sess(id), upd = Object.assign({}, s, { forgiven: !s.forgiven });
+  commit({ sessions: [upd] }).then(function () { Object.assign(s, upd); render(); openSession(id); toast(upd.forgiven ? 'بخشیده شد' : 'بخشش لغو شد'); });
+}
+function deleteSession(id) {
+  if (!confirm('این جلسه حذف شود؟')) return;
+  commit(null, { sessions: [id] }).then(function () { S.sessions = S.sessions.filter(function (x) { return x.id !== id; }); closeSheet(); render(); toast('جلسه حذف شد'); });
+}
+function stopSeries(seriesId, fromDate, after) {
+  var ser = seriesOf(seriesId); if (!ser) return;
+  var del = S.sessions.filter(function (x) { return x.seriesId === seriesId && x.status === 'scheduled' && x.date >= fromDate && !x.invoiceId; });
+  if (!confirm('تکرار متوقف شود و ' + fa(del.length) + ' جلسه‌ی برنامه‌ریزی‌شده از ' + L.jDateStr(fromDate) + ' به بعد حذف شود؟')) return;
+  var ids = del.map(function (x) { return x.id; }), upd = Object.assign({}, ser, { active: false });
+  commit({ series: [upd] }, { sessions: ids }).then(function () {
+    ser.active = false; S.sessions = S.sessions.filter(function (x) { return ids.indexOf(x.id) < 0; });
+    render(); after(); toast('تکرار متوقف شد');
+  });
+}
+function reminder(id) { var s = sess(id); return L.reminderText(S.settings.reminderTemplate, s, client(s.clientId)); }
+function copyText(txt) {
+  function fallback() {
+    var ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove(); toast(ok ? 'پیام یادآوری کپی شد' : 'کپی ممکن نشد');
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { toast('پیام یادآوری کپی شد'); }, fallback);
+  else fallback();
+}
+
+/* ===== مراجع ===== */
+function openClient(id) {
+  var c = client(id); if (!c) return;
+  S.abs = L.computeAbsences(S.sessions);
+  var q = L.quotaStatus(id, S.sessions), t = today();
+  var mine = S.sessions.filter(function (s) { return s.clientId === id; }).sort(L.bySortKey);
+  var next = mine.filter(function (s) { return s.status === 'scheduled' && s.date >= t; });
+  var abs = mine.filter(L.isAbsence), ser = S.series.filter(function (x) { return x.clientId === id && x.active; });
+  var rate = L.effectiveRate(c, S.settings), href = linkHref(c.link);
+  var h = '<div class="sh-head"><h2>' + esc(c.name) + (c.archived ? ' <span class="chip">بایگانی</span>' : '') + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
+    '<dl class="kv"><dt>منطقه</dt><dd>' + esc(tzLabel(c.tz)) + '<br><span class="muted small">' + L.fmtOffset(L.offsetDiff(Date.now(), c.tz)) + ' (اکنون)</span></dd>' +
+    '<dt>جلسه</dt><dd>' + esc(c.platform || '—') + (href ? ' · <a href="' + esc(href) + '" target="_blank" rel="noopener">لینک</a>' : '') + '</dd>' +
+    '<dt>ارز</dt><dd>' + curName(c.currency) + '</dd>' +
+    '<dt>تعرفه</dt><dd>' + money(rate) + ' تومان / ۶۰ دقیقه' + (c.rate > 0 ? ' (اختصاصی)' : ' (پیش‌فرض)') + '</dd></dl>' +
+    '<section class="card pad"><h3>سهمیه‌ی لغو دیرهنگام و غیبت</h3><p class="small">' + fa(q.used) + ' از ۳ مورد رایگان مصرف‌شده' + (q.forgiven ? ' · ' + fa(q.forgiven) + ' بخشیده‌شده' : '') + (q.charged ? ' · ' + fa(q.charged) + ' مورد پولی' : '') + '</p>' +
+    (abs.length ? abs.map(function (s) {
+      return '<div class="line" data-act="session" data-id="' + s.id + '"><span>' + L.jDateStr(s.date, true) + ' · ' + L.STATUS[s.status] + '</span><span>' + chargeLabel(L.chargeInfo(s, S.abs), s) + '</span></div>';
+    }).join('') : '<p class="muted small">موردی ثبت نشده.</p>') + '</section>';
+  if (ser.length) h += '<section class="card pad"><h3>تکرار هفتگی</h3>' + ser.map(function (x) {
+    return '<div class="line"><span>هر ' + L.weekdayName(x.startDate) + ' ساعت ' + fa(x.time) + ' · ' + fa(x.minutes) + ' دقیقه</span><button class="btn sm ghost danger" data-act="stop-series-c" data-sid="' + x.id + '" data-cid="' + c.id + '">توقف</button></div>';
+  }).join('') + '</section>';
+  h += '<p class="small">' + (next.length ? 'جلسه‌ی بعدی: ' + L.weekdayName(next[0].date) + ' ' + L.jDateStr(next[0].date) + ' ساعت ' + fa(next[0].time) + ' · ' + fa(next.length) + ' جلسه‌ی برنامه‌ریزی‌شده' : 'جلسه‌ی برنامه‌ریزی‌شده‌ای ندارد.') + '</p>' +
+    '<div class="acts">' + (c.archived ? '' : '<button class="btn" data-act="new-session-c" data-id="' + c.id + '">جلسه‌ی جدید</button>') +
+    '<button class="btn ghost" data-act="edit-client" data-id="' + c.id + '">ویرایش</button>' +
+    '<button class="btn ghost" data-act="archive" data-id="' + c.id + '">' + (c.archived ? 'خروج از بایگانی' : 'بایگانی') + '</button>' +
+    (mine.length ? '' : '<button class="btn ghost danger" data-act="del-client" data-id="' + c.id + '">حذف</button>') + '</div>';
+  openSheet(h);
+}
+function openClientForm(id) {
+  var c = id ? client(id) : null, cur = c ? c.tz : '';
+  var all = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : []).filter(function (z) { return !COMMON_TZ.some(function (x) { return x[0] === z; }); });
+  if (cur && all.indexOf(cur) < 0 && !COMMON_TZ.some(function (x) { return x[0] === cur; })) all.unshift(cur);
+  var h = '<div class="sh-head"><h2>' + (c ? 'ویرایش مراجع' : 'مراجع جدید') + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
+    '<form id="cf" data-id="' + (c ? c.id : '') + '" autocomplete="off">' +
+    '<label class="fld"><span>نام کوتاه یا کد</span><input name="name" maxlength="40" required value="' + esc(c ? c.name : '') + '"></label>' +
+    '<label class="fld"><span>منطقه‌ی زمانی مراجع</span><select name="tz" required><option value="">انتخاب کن…</option><optgroup label="پرکاربرد">' +
+    COMMON_TZ.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</optgroup>' +
+    (all.length ? '<optgroup label="همه‌ی منطقه‌ها">' + all.map(function (z) { return '<option value="' + esc(z) + '"' + (z === cur ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '</optgroup>' : '') + '</select></label>' +
+    '<label class="fld"><span>پلتفرم</span><select name="platform">' + PLATFORMS.map(function (p) { return '<option' + (c && c.platform === p ? ' selected' : '') + '>' + p + '</option>'; }).join('') + '</select></label>' +
+    '<label class="fld"><span>لینک جلسه</span><input name="link" dir="ltr" inputmode="url" value="' + esc(c ? c.link : '') + '" placeholder="https://…"></label>' +
+    '<div class="fld"><span>ارز پرداخت</span><div class="radio">' +
+    '<label><input type="radio" name="currency" value="USD"' + (!c || c.currency !== 'EUR' ? ' checked' : '') + '><span>دلار</span></label>' +
+    '<label><input type="radio" name="currency" value="EUR"' + (c && c.currency === 'EUR' ? ' checked' : '') + '><span>یورو</span></label></div></div>' +
+    '<label class="fld"><span>تعرفه‌ی اختصاصی (اختیاری، تومان برای ۶۰ دقیقه)</span><input name="rate" inputmode="numeric" value="' + (c && c.rate > 0 ? money(c.rate) : '') + '" placeholder="پیش‌فرض: ' + money(S.settings.defaultRate) + '"></label>' +
+    '<button class="btn block" type="submit">ذخیره</button></form>';
+  openSheet(h);
+}
+function saveClient(form) {
+  var c = form.dataset.id ? client(form.dataset.id) : null, f = form.elements;
+  var name = f.name.value.trim(), tz = f.tz.value, rateTxt = f.rate.value.trim(), rate = null;
+  if (!name) return toast('نام کوتاه یا کد را وارد کن');
+  if (!tz || !L.isValidTz(tz)) return toast('منطقه‌ی زمانی را انتخاب کن');
+  if (rateTxt) { rate = L.parseIntInput(rateTxt); if (!(rate >= 10000)) return toast('تعرفه‌ی اختصاصی نامعتبر است'); }
+  var data = { name: name, tz: tz, platform: f.platform.value, link: f.link.value.trim(), currency: f.currency.value === 'EUR' ? 'EUR' : 'USD', rate: rate };
+  if (!c) {
+    var nc = Object.assign({ id: uid(), archived: false, createdAt: Date.now() }, data);
+    return commit({ clients: [nc] }).then(function () { S.clients.push(nc); closeSheet(); render(); toast('مراجع ثبت شد'); });
+  }
+  var upd = Object.assign({}, c, data), rateChanged = (c.rate || null) !== rate;
+  var tmpClients = S.clients.map(function (x) { return x.id === c.id ? upd : x; });
+  var copies = S.sessions.map(function (x) { return Object.assign({}, x); });
+  var changed = rateChanged ? L.repriceFuture(copies, tmpClients, S.settings, today(), c.id) : [];
+  commit({ clients: [upd], sessions: changed }).then(function () {
+    Object.assign(c, upd); changed.forEach(function (n) { Object.assign(sess(n.id), n); });
+    render(); openClient(c.id); toast('ذخیره شد' + (changed.length ? ' · مبلغ ' + fa(changed.length) + ' جلسه‌ی آینده به‌روز شد' : ''));
+  });
+}
+function toggleArchive(id) {
+  var c = client(id), upd = Object.assign({}, c, { archived: !c.archived }), puts = { clients: [upd] }, ids = [];
+  if (upd.archived) {
+    var ser = S.series.filter(function (x) { return x.clientId === id && x.active; });
+    var del = S.sessions.filter(function (x) { return x.clientId === id && x.status === 'scheduled' && x.date >= today() && !x.invoiceId; });
+    if (!confirm('مراجع بایگانی شود؟' + (del.length ? ' ' + fa(del.length) + ' جلسه‌ی برنامه‌ریزی‌شده‌ی آینده حذف و تکرارها متوقف می‌شوند.' : ''))) return;
+    puts.series = ser.map(function (x) { return Object.assign({}, x, { active: false }); });
+    ids = del.map(function (x) { return x.id; });
+  }
+  commit(puts, ids.length ? { sessions: ids } : null).then(function () {
+    Object.assign(c, upd); (puts.series || []).forEach(function (x) { seriesOf(x.id).active = false; });
+    S.sessions = S.sessions.filter(function (x) { return ids.indexOf(x.id) < 0; });
+    render(); openClient(id);
+  });
+}
+function deleteClient(id) {
+  if (S.sessions.some(function (s) { return s.clientId === id; })) return toast('این مراجع جلسه دارد؛ بایگانی‌اش کن');
+  if (!confirm('مراجع حذف شود؟')) return;
+  var serIds = S.series.filter(function (x) { return x.clientId === id; }).map(function (x) { return x.id; });
+  commit(null, { clients: [id], series: serIds }).then(function () {
+    S.clients = S.clients.filter(function (x) { return x.id !== id; }); S.series = S.series.filter(function (x) { return serIds.indexOf(x.id) < 0; });
+    closeSheet(); render(); toast('حذف شد');
+  });
+}
+
+/* ===== تنظیمات ===== */
+function saveRate() {
+  var r = L.parseIntInput($('#set-rate').value);
+  if (!(r >= 10000)) return toast('تعرفه نامعتبر است');
+  var st = Object.assign({}, S.settings, { defaultRate: r });
+  var copies = S.sessions.map(function (x) { return Object.assign({}, x); });
+  var changed = L.repriceFuture(copies, S.clients, st, today());
+  commit({ settings: [st], sessions: changed }).then(function () {
+    S.settings = st; changed.forEach(function (n) { Object.assign(sess(n.id), n); });
+    render(); toast('تعرفه ذخیره شد' + (changed.length ? ' · ' + fa(changed.length) + ' جلسه‌ی آینده به‌روز شد' : ''));
+  });
+}
+function saveTpl(txt) {
+  var st = Object.assign({}, S.settings, { reminderTemplate: txt });
+  commit({ settings: [st] }).then(function () { S.settings = st; render(); toast('متن یادآوری ذخیره شد'); });
+}
+function requestPersist() {
+  if (!(navigator.storage && navigator.storage.persist)) return Promise.resolve('unsupported');
+  return navigator.storage.persisted().then(function (p) { return p ? true : navigator.storage.persist(); })
+    .then(function (ok) { return ok === 'unsupported' ? ok : ok ? 'granted' : 'denied'; }).catch(function () { return 'unsupported'; });
+}
+function showPersist() {
+  var el = $('#persist'); if (!el) return;
+  if (!(navigator.storage && navigator.storage.persisted)) { el.textContent = 'این مرورگر ذخیره‌ی پایدار را پشتیبانی نمی‌کند.'; return; }
+  navigator.storage.persisted().then(function (p) {
+    el.innerHTML = p ? '✓ ذخیره‌ی پایدار فعال است؛ مرورگر داده‌ها را خودکار پاک نمی‌کند.'
+      : '⚠ ذخیره‌ی پایدار هنوز تأیید نشده. نصب برنامه روی صفحه‌ی اصلی معمولاً آن را فعال می‌کند.';
+  });
+}
+
+/* ===== تکرارهای هفتگی: تمدید خودکار ===== */
+function extendSeries() {
+  var t = today(), newS = [], ser = [];
+  S.series.forEach(function (x) {
+    if (!x.active) return;
+    var c = client(x.clientId); if (!c || c.archived) return;
+    var r = L.buildSeriesSessions(x, c, S.settings, t, uid);
+    if (r.sessions.length) { Array.prototype.push.apply(newS, r.sessions); ser.push(Object.assign({}, x, { generatedUntil: r.generatedUntil })); }
+  });
+  if (!newS.length) return Promise.resolve();
+  return commit({ sessions: newS, series: ser }).then(function () {
+    Array.prototype.push.apply(S.sessions, newS); ser.forEach(function (x) { Object.assign(seriesOf(x.id), x); });
+  });
+}
+
+/* ===== رویدادها ===== */
+document.addEventListener('click', function (e) {
+  var tab = e.target.closest('[data-tab]');
+  if (tab) { S.tab = tab.dataset.tab; render(); window.scrollTo(0, 0); return; }
+  var chip = e.target.closest('[data-min]');
+  if (chip) { var f = chip.form; f.elements.minutes.value = fa(chip.dataset.min); sessionPreview(f); return; }
+  var el = e.target.closest('[data-act]'); if (!el) return;
+  var id = el.dataset.id;
+  switch (el.dataset.act) {
+    case 'link': return;
+    case 'close': return closeSheet();
+    case 'reload': return location.reload();
+    case 'session': return openSession(id);
+    case 'copy': return copyText(reminder(id));
+    case 'share': return navigator.share({ text: reminder(id) }).catch(function () {});
+    case 'status': return setStatus(id, el.dataset.v);
+    case 'forgive': return toggleForgive(id);
+    case 'edit-session': return openSessionForm(id);
+    case 'del-session': return deleteSession(id);
+    case 'stop-series': var s = sess(id); return stopSeries(s.seriesId, s.date, closeSheet);
+    case 'stop-series-c': var cid = el.dataset.cid; return stopSeries(el.dataset.sid, today(), function () { openClient(cid); });
+    case 'new-session':
+      var ws = S.week || L.weekStart(today());
+      return openSessionForm(null, { date: S.tab === 'week' && ws !== L.weekStart(today()) ? ws : today() });
+    case 'new-session-c': return openSessionForm(null, { clientId: id });
+    case 'new-client': return openClientForm(null);
+    case 'client': return openClient(id);
+    case 'edit-client': return openClientForm(id);
+    case 'archive': return toggleArchive(id);
+    case 'del-client': return deleteClient(id);
+    case 'week':
+      var d = +el.dataset.d; S.week = d === 0 ? null : L.addDays(S.week || L.weekStart(today()), d); render(); return;
+    case 'save-rate': return saveRate();
+    case 'save-tpl': return saveTpl($('#set-tpl').value);
+    case 'reset-tpl': return saveTpl(L.DEFAULT_TEMPLATE);
+    case 'persist': return requestPersist().then(showPersist);
+  }
+});
+document.addEventListener('submit', function (e) {
+  if (e.target.id === 'sf') { e.preventDefault(); saveSession(e.target); }
+  else if (e.target.id === 'cf') { e.preventDefault(); saveClient(e.target); }
+});
+['input', 'change'].forEach(function (ev) {
+  document.addEventListener(ev, function (e) { var f = e.target.form; if (f && f.id === 'sf') sessionPreview(f); });
+});
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible' && db && !sheetOpen) extendSeries().then(render);
+});
+
+/* ===== شروع ===== */
+function init() {
+  if (!window.indexedDB) { $('#main').innerHTML = '<p class="empty">این مرورگر IndexedDB ندارد؛ برنامه نمی‌تواند داده را ذخیره کند.</p>'; return; }
+  openDB().then(function (d) {
+    db = d;
+    return Promise.all(['settings', 'clients', 'sessions', 'series'].map(getAll));
+  }).then(function (r) {
+    S.settings = r[0].filter(function (x) { return x.key === 'main'; })[0];
+    S.clients = r[1]; S.sessions = r[2]; S.series = r[3];
+    if (!S.settings) {
+      S.settings = { key: 'main', defaultRate: 1450000, reminderTemplate: L.DEFAULT_TEMPLATE, lastTime: '18:00', createdAt: Date.now() };
+      return commit({ settings: [S.settings] });
+    }
+  }).then(extendSeries).then(function () {
+    render(); requestPersist();
+  }).catch(function (e) {
+    $('#main').innerHTML = '<p class="empty">باز کردن پایگاه داده ممکن نشد: ' + esc(e && e.message || e) + '</p>';
+  });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    var hadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadCtrl) $('#update').hidden = false; });
+  }
+  window.addEventListener('appinstalled', function () { requestPersist(); });
+}
+init();
+})();
+</script>
+</body>
+</html>
