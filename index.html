@@ -55,7 +55,7 @@ input[type=checkbox]{width:auto;margin-top:6px}textarea{line-height:1.8}
 .radio{display:flex;gap:8px}.radio label{flex:1}.radio input{position:absolute;opacity:0}
 .radio span{display:block;text-align:center;border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--card)}
 .radio input:checked+span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
-.preview{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}.preview:empty{display:none}
+.words{display:block;color:var(--accent);font-size:13px;margin-top:4px;min-height:1.2em}.preview{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:12px}.preview:empty{display:none}
 .line{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}.line:last-child{border-bottom:0}
 .muted{color:var(--muted)}.small{font-size:13.5px}.center{text-align:center}
 .empty{text-align:center;padding:22px 10px;color:var(--muted)}
@@ -135,7 +135,7 @@ function sess(id) { for (var i = 0; i < S.sessions.length; i++) if (S.sessions[i
 function seriesOf(id) { for (var i = 0; i < S.series.length; i++) if (S.series[i].id === id) return S.series[i]; return null; }
 function seriesActive(id) { var x = seriesOf(id); return !!(x && x.active); }
 
-var COMMON_TZ = [['Europe/London', 'لندن'], ['Europe/Dublin', 'دوبلین'], ['Europe/Berlin', 'آلمان (برلین)'], ['Europe/Paris', 'پاریس'],
+var COMMON_TZ = [['Asia/Tehran', 'تهران (ایران)'], ['Europe/London', 'لندن'], ['Europe/Dublin', 'دوبلین'], ['Europe/Berlin', 'آلمان (برلین)'], ['Europe/Paris', 'پاریس'],
   ['Europe/Amsterdam', 'آمستردام'], ['Europe/Brussels', 'بروکسل'], ['Europe/Vienna', 'وین'], ['Europe/Zurich', 'زوریخ'],
   ['Europe/Rome', 'رم'], ['Europe/Madrid', 'مادرید'], ['Europe/Stockholm', 'استکهلم'], ['Europe/Oslo', 'اسلو'],
   ['Europe/Copenhagen', 'کپنهاگ'], ['Europe/Helsinki', 'هلسینکی'], ['Europe/Istanbul', 'استانبول'], ['Asia/Dubai', 'دبی'],
@@ -226,7 +226,7 @@ function viewClients() {
 }
 function viewSettings() {
   var st = S.settings;
-  var h = '<section class="card pad"><label class="fld"><span>تعرفه‌ی پیش‌فرض (تومان برای ۶۰ دقیقه)</span><input id="set-rate" inputmode="numeric" value="' + money(st.defaultRate) + '"></label>' +
+  var h = '<section class="card pad"><label class="fld"><span>تعرفه‌ی پیش‌فرض (تومان برای ۶۰ دقیقه)</span><input id="set-rate" class="money-in" inputmode="numeric" value="' + money(st.defaultRate) + '"><small class="words">' + L.numWords(st.defaultRate) + ' تومان</small></label>' +
     '<p class="muted small">تغییر تعرفه فقط مبلغ جلسه‌های برنامه‌ریزی‌شده‌ی امروز به بعد را عوض می‌کند. جلسه‌های گذشته و مراجعِ دارای تعرفه‌ی اختصاصی دست نمی‌خورند.</p>' +
     '<button class="btn" data-act="save-rate">ذخیره‌ی تعرفه</button></section>' +
     '<section class="card pad"><label class="fld"><span>متن پیام یادآوری</span><textarea id="set-tpl" rows="5">' + esc(st.reminderTemplate) + '</textarea></label>' +
@@ -235,7 +235,7 @@ function viewSettings() {
     '<section class="card pad"><h3>ذخیره‌سازی</h3><p id="persist" class="small">در حال بررسی…</p>' +
     '<p class="muted small">همه‌ی داده فقط روی همین گوشی و در همین مرورگر می‌ماند. پشتیبان‌گیری و بازیابی در مرحله‌ی ۳ اضافه می‌شود.</p>' +
     '<button class="btn ghost" data-act="persist">درخواست ذخیره‌ی پایدار</button></section>' +
-    '<p class="muted small center">دفتر جلسات · مرحله‌ی ۱ · ' + fa(S.clients.length) + ' مراجع، ' + fa(S.sessions.length) + ' جلسه</p>';
+    '<p class="muted small center">دفتر جلسات · نسخه‌ی ۱.۱ · ' + fa(S.clients.length) + ' مراجع، ' + fa(S.sessions.length) + ' جلسه</p>';
   setTimeout(showPersist, 0);
   return { title: 'تنظیمات', sub: '', html: h };
 }
@@ -258,7 +258,7 @@ function openSession(id) {
   }).join('');
   var h = '<div class="sh-head"><h2>' + esc(c.name) + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
     '<dl class="kv"><dt>تهران</dt><dd>' + L.weekdayName(s.date) + ' ' + L.jDateStr(s.date, true) + ' · ' + fa(s.time) + ' تا ' + fa(L.endTime(s.time, s.minutes)) + '</dd>' +
-    '<dt>وقت مراجع</dt><dd>' + L.weekdayName(lv.date) + ' ' + L.jDateStr(lv.date) + ' · ' + fa(lv.time) + '<br><span class="muted small">' + esc(tzLabel(c.tz)) + '، ' + L.fmtOffset(L.offsetDiff(L.sessionUtc(s), c.tz)) + '</span></dd>' +
+    '<dt>وقت مراجع</dt><dd>' + L.weekdayName(lv.date) + ' ' + L.jDateStr(lv.date) + ' · ' + fa(lv.time) + '<br>' + L.gDateStr(lv.date) + '<br><span class="muted small">' + esc(tzLabel(c.tz)) + '، ' + L.fmtOffset(L.offsetDiff(L.sessionUtc(s), c.tz)) + '</span></dd>' +
     '<dt>مدت</dt><dd>' + fa(s.minutes) + ' دقیقه</dd>' +
     '<dt>مبلغ جلسه</dt><dd>' + money(s.amount) + ' تومان<br><span class="muted small">تعرفه‌ی ' + money(s.rateUsed) + '، مقدار دقیق ' + money(Math.round(L.exactAmount(s.rateUsed, s.minutes))) + '</span></dd>' +
     '<dt>حساب‌شدنی</dt><dd><b>' + (ci.kind === 'expected' ? money(s.amount) + ' تومان (پس از برگزاری)' : chargeLabel(ci, s)) + '</b></dd></dl>' +
@@ -330,7 +330,7 @@ function sessionPreview(form) {
     if (x.date !== date || (s && x.id === s.id)) return false;
     var a = toMin(x.time); return a < en && st < a + x.minutes;
   })[0];
-  prev.innerHTML = 'به وقت مراجع: <b>' + L.weekdayName(lv.date) + ' ' + L.jDateStr(lv.date) + ' · ' + fa(lv.time) + '</b> <span class="muted">(' + esc(tzLabel(c.tz)) + ')</span><br>' +
+  prev.innerHTML = 'به وقت مراجع: <b>' + L.weekdayName(lv.date) + ' ' + L.jDateStr(lv.date) + ' · ' + fa(lv.time) + '</b> <span class="muted">(' + esc(tzLabel(c.tz)) + ')</span><br>' + L.gDateStr(lv.date) + '<br>' +
     'مبلغ: <b>' + money(amt) + ' تومان</b> <span class="muted">(تعرفه‌ی ' + money(rate) + ')</span>' +
     (L.dstShift(tmp, c.tz) ? '<br>⚠ در این هفته ساعت منطقه‌ی مراجع نسبت به هفته‌ی قبل عوض می‌شود.' : '') +
     (clash ? '<br>⚠ تداخل با جلسه‌ی ' + esc((client(clash.clientId) || {}).name) + ' ساعت ' + fa(clash.time) : '');
@@ -453,7 +453,7 @@ function openClientForm(id) {
     '<div class="fld"><span>ارز پرداخت</span><div class="radio">' +
     '<label><input type="radio" name="currency" value="USD"' + (!c || c.currency !== 'EUR' ? ' checked' : '') + '><span>دلار</span></label>' +
     '<label><input type="radio" name="currency" value="EUR"' + (c && c.currency === 'EUR' ? ' checked' : '') + '><span>یورو</span></label></div></div>' +
-    '<label class="fld"><span>تعرفه‌ی اختصاصی (اختیاری، تومان برای ۶۰ دقیقه)</span><input name="rate" inputmode="numeric" value="' + (c && c.rate > 0 ? money(c.rate) : '') + '" placeholder="پیش‌فرض: ' + money(S.settings.defaultRate) + '"></label>' +
+    '<label class="fld"><span>تعرفه‌ی اختصاصی (اختیاری، تومان برای ۶۰ دقیقه)</span><input name="rate" class="money-in" inputmode="numeric" value="' + (c && c.rate > 0 ? money(c.rate) : '') + '" placeholder="پیش‌فرض: ' + money(S.settings.defaultRate) + '"><small class="words">' + (c && c.rate > 0 ? L.numWords(c.rate) + ' تومان' : '') + '</small></label>' +
     '<button class="btn block" type="submit">ذخیره</button></form>';
   openSheet(h);
 }
@@ -589,6 +589,13 @@ document.addEventListener('submit', function (e) {
   if (e.target.id === 'sf') { e.preventDefault(); saveSession(e.target); }
   else if (e.target.id === 'cf') { e.preventDefault(); saveClient(e.target); }
 });
+document.addEventListener('input', function (e) {
+  var el = e.target; if (!el.classList || !el.classList.contains('money-in')) return;
+  var dg = L.toEnDigits(el.value).replace(/\D/g, '').replace(/^0+/, '').slice(0, 12);
+  el.value = dg ? money(+dg) : '';
+  try { el.setSelectionRange(el.value.length, el.value.length); } catch (x) {}
+  var w = el.parentNode.querySelector('.words'); if (w) w.textContent = dg ? L.numWords(+dg) + ' تومان' : '';
+});
 ['input', 'change'].forEach(function (ev) {
   document.addEventListener(ev, function (e) { var f = e.target.form; if (f && f.id === 'sf') sessionPreview(f); });
 });
@@ -607,6 +614,10 @@ function init() {
     S.clients = r[1]; S.sessions = r[2]; S.series = r[3];
     if (!S.settings) {
       S.settings = { key: 'main', defaultRate: 1450000, reminderTemplate: L.DEFAULT_TEMPLATE, lastTime: '18:00', createdAt: Date.now() };
+      return commit({ settings: [S.settings] });
+    }
+    if (S.settings.reminderTemplate === L.OLD_TEMPLATE_V1) {
+      S.settings.reminderTemplate = L.DEFAULT_TEMPLATE;
       return commit({ settings: [S.settings] });
     }
   }).then(extendSeries).then(function () {

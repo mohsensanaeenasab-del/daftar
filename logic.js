@@ -30,6 +30,33 @@
     return (neg ? '−' : '') + faNum(s);
   }
 
+
+  /* ---------- عدد به حروف ---------- */
+  var W1 = ['', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه'];
+  var W10 = ['ده', 'یازده', 'دوازده', 'سیزده', 'چهارده', 'پانزده', 'شانزده', 'هفده', 'هجده', 'نوزده'];
+  var W20 = ['', '', 'بیست', 'سی', 'چهل', 'پنجاه', 'شصت', 'هفتاد', 'هشتاد', 'نود'];
+  var W100 = ['', 'صد', 'دویست', 'سیصد', 'چهارصد', 'پانصد', 'ششصد', 'هفتصد', 'هشتصد', 'نهصد'];
+  var SCALE = ['', 'هزار', 'میلیون', 'میلیارد', 'هزار میلیارد'];
+  function three(n) {
+    var h = Math.floor(n / 100), r = n % 100, out = [];
+    if (h) out.push(W100[h]);
+    if (r >= 10 && r < 20) out.push(W10[r - 10]);
+    else { if (r >= 20) out.push(W20[Math.floor(r / 10)]); if (r % 10) out.push(W1[r % 10]); }
+    return out.join(' و ');
+  }
+  function numWords(n) {
+    n = Math.floor(Math.abs(Number(n)));
+    if (!isFinite(n)) return '';
+    if (n === 0) return 'صفر';
+    var parts = [], i = 0;
+    while (n > 0 && i < SCALE.length) {
+      var g = n % 1000;
+      if (g) parts.unshift(i === 1 && g === 1 ? 'هزار' : three(g) + (SCALE[i] ? ' ' + SCALE[i] : ''));
+      n = Math.floor(n / 1000); i++;
+    }
+    return parts.join(' و ');
+  }
+
   /* ---------- مبلغ جلسه ---------- */
   // تعرفه‌ی ۶۰ دقیقه ÷ ۶۰ × دقیقه، گرد به نزدیک‌ترین ۱۰٬۰۰۰ (نیمه رو به بالا) با حساب صحیح، بدون خطای اعشاری.
   function sessionAmount(rate60, minutes) {
@@ -246,7 +273,8 @@
   }
 
   /* ---------- پیام یادآوری ---------- */
-  var DEFAULT_TEMPLATE = 'سلام، وقت بخیر\nیادآوری جلسه: {روز} {تاریخ}، ساعت {ساعت} به وقت شما.\nلینک جلسه: {لینک}';
+  var OLD_TEMPLATE_V1 = 'سلام، وقت بخیر\nیادآوری جلسه: {روز} {تاریخ}، ساعت {ساعت} به وقت شما.\nلینک جلسه: {لینک}';
+  var DEFAULT_TEMPLATE = 'سلام، وقت بخیر\nیادآوری جلسه: {روز} {تاریخ} ({تاریخ_میلادی})، ساعت {ساعت} به وقت شما.\nلینک جلسه: {لینک}';
   function reminderText(template, s, client) {
     var lv = clientLocal(s, client.tz);
     var map = {
@@ -261,7 +289,7 @@
 
   return {
     TEHRAN: TEHRAN, FREE_ABSENCES: FREE_ABSENCES, HORIZON_DAYS: HORIZON_DAYS, STATUS: STATUS,
-    J_MONTHS: J_MONTHS, WEEKDAYS: WEEKDAYS, DEFAULT_TEMPLATE: DEFAULT_TEMPLATE,
+    J_MONTHS: J_MONTHS, WEEKDAYS: WEEKDAYS, DEFAULT_TEMPLATE: DEFAULT_TEMPLATE, OLD_TEMPLATE_V1: OLD_TEMPLATE_V1, numWords: numWords,
     faNum: faNum, toEnDigits: toEnDigits, parseIntInput: parseIntInput, money: money,
     sessionAmount: sessionAmount, exactAmount: exactAmount, effectiveRate: effectiveRate,
     ymd: ymd, parseYmd: parseYmd, addDays: addDays, diffDays: diffDays, weekday: weekday, weekStart: weekStart,
