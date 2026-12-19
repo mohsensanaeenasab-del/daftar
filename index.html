@@ -92,6 +92,46 @@ input[type=checkbox]{width:auto;margin-top:6px}textarea{line-height:1.8}
 .keys{direction:ltr;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .keys button{font:inherit;font-size:24px;height:62px;border-radius:18px;border:0;background:rgba(255,255,255,.18);color:inherit}
 .sheet .keys button{background:var(--soft);color:var(--ink)}
+/* تایم‌لاین */
+.tl-wrap{--pad:9px;display:flex;align-items:stretch}
+.tl-axis{flex:none;width:40px;position:relative;background:var(--bg)}
+.tl-axis i{position:absolute;inset-inline-end:5px;transform:translateY(-50%);font-size:10.5px;color:var(--muted);font-style:normal;line-height:1;direction:ltr}
+.tl-col{position:relative;flex:1;min-width:0;cursor:pointer;border-inline-start:1px solid var(--line);background-color:color-mix(in srgb,var(--dc) 4%,var(--card));
+  background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px calc(var(--hpx)/2),color-mix(in srgb,var(--line) 50%,transparent) calc(var(--hpx)/2) calc(var(--hpx)/2 + 1px),transparent calc(var(--hpx)/2 + 1px) var(--hpx));
+  background-repeat:no-repeat;background-position:0 var(--pad);background-size:100% calc(100% - 2*var(--pad))}
+.tl-col.today{background-color:color-mix(in srgb,var(--dc) 9%,var(--card))}
+.tb{position:absolute;z-index:1;border-radius:8px;padding:3px 7px;overflow:hidden;font-size:13px;line-height:1.35;background:color-mix(in srgb,var(--dc) 20%,var(--card));border:1px solid color-mix(in srgb,var(--dc) 35%,transparent);border-inline-start:4px solid var(--dc);color:var(--ink);display:flex;flex-wrap:wrap;align-content:flex-start;column-gap:8px;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.tb b{font-weight:700;overflow-wrap:anywhere}.tb small{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.tb.held{background:color-mix(in srgb,var(--dc) 36%,var(--card))}
+.tb.abs{opacity:.6;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--dc) 14%,var(--card)) 0 6px,var(--card) 6px 12px)}.tb.abs b{text-decoration:line-through}
+.tb.pend{border-style:dashed;border-color:var(--warn);border-inline-start:4px solid var(--warn)}
+.tl-now{position:absolute;inset-inline:0;height:2px;background:var(--danger);z-index:2;pointer-events:none}
+.tl-now::before{content:"";position:absolute;inset-inline-start:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--danger)}
+.tl-ghost{position:absolute;z-index:3;inset-inline:3px;border:2px dashed var(--accent2);border-radius:8px;background:color-mix(in srgb,var(--accent2) 14%,var(--card));color:var(--accent2);font-weight:800;font-size:13px;padding:2px 8px;display:flex;align-items:flex-start}
+.tl-day{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.wk{position:relative;overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--card);--cw:108px;overscroll-behavior:contain}
+.wk-grid{display:grid;grid-template-columns:40px repeat(7,var(--cw));width:max-content;min-width:100%}
+.wk-h{position:sticky;top:0;z-index:4;background:var(--card);border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line);padding:5px 4px 6px;text-align:center;cursor:pointer;line-height:1.35}
+.wk-h b{display:inline-block;background:var(--dc);color:#fff;border-radius:99px;padding:0 10px;font-size:13px}
+.wk-h span{display:block;font-size:11.5px;color:var(--muted)}.wk-h.today span{color:var(--dc);font-weight:800}
+.wk-c{position:sticky;top:0;inset-inline-start:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line)}
+.wk .tl-axis{position:sticky;inset-inline-start:0;z-index:3;background:var(--card)}
+.wk .tb{font-size:12.5px;padding:2px 5px;line-height:1.3}
+.wk .tb.narrow{font-size:11px;padding:1px 3px;border-inline-start-width:3px}
+.tl-note{font-size:12.5px;color:var(--muted);margin:6px 2px 0}
+/* انتخاب مراجع */
+.csel{position:relative}
+.copts{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:260px;overflow:auto}
+.copt{font:inherit;text-align:start;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.copt small{color:var(--muted);font-size:12px}
+.picked{color:var(--ok);font-size:13px;margin-top:4px}
+/* درآمد روزبه‌روز */
+.dline{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px;cursor:pointer}.dline:last-child{border-bottom:0}
+.dline .dn{display:flex;align-items:center;gap:6px}.dline .dot{width:9px;height:9px;border-radius:50%;background:var(--dc);flex:none}
+.dline .dv{text-align:end;white-space:nowrap}.dline .dv small{display:block;color:var(--muted);font-size:12px}
+.dline.zero{color:var(--muted)}
+.prow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line);cursor:pointer}.prow:last-child{border-bottom:0}
+.prow .dot{width:9px;height:9px;border-radius:50%;background:var(--dc);flex:none}.prow .pn{flex:1;min-width:0;font-size:14.5px}.prow small{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -160,7 +200,7 @@ function commit(puts, dels) {
 }
 
 /* ===== وضعیت ===== */
-var S = { settings: null, clients: [], sessions: [], series: [], invoices: [], payments: [], tab: 'today', week: null, incMode: 'week', incWeek: null, incMonth: null, abs: {} };
+var S = { settings: null, clients: [], sessions: [], series: [], invoices: [], payments: [], tab: 'today', day: null, week: null, incMode: 'week', incDay: null, incWeek: null, incMonth: null, abs: {} };
 function today() { return L.todayTehran(); }
 function find(list, id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
 function client(id) { return find(S.clients, id); }
@@ -258,33 +298,140 @@ function backupBanner() {
   if (days !== null && days < 7) return '';
   return '<div class="banner"><span>⚠ ' + (days === null ? 'هنوز از داده‌ها پشتیبان نگرفته‌ای.' : 'آخرین پشتیبان ' + fa(days) + ' روز پیش بوده.') + '</span><button class="btn xs" data-act="export">پشتیبان بگیر</button></div>';
 }
+/* ===== تایم‌لاین ===== */
+var HPX_DAY = 64, HPX_WEEK = 56, PAD = 9;
+function tlRange() { var st = S.settings; return [st.tlStart == null ? 8 : st.tlStart, st.tlEnd == null ? 23 : st.tlEnd]; }
+function tlItems(d) { return daySessions(d).map(function (s) { var a = toMin(s.time); return { id: s.id, start: a, end: a + s.minutes }; }); }
+function tlBounds(days) {
+  var r = tlRange(), items = [];
+  days.forEach(function (d) { Array.prototype.push.apply(items, tlItems(d)); });
+  return L.timelineBounds(items, r[0], r[1]);
+}
+function hourLabel(h) { return fa(p2(h % 24)) + ':۰۰'; }
+function tlAxis(b, hpx) {
+  var h = '<div class="tl-axis" style="height:' + ((b.to - b.from) * hpx + 2 * PAD) + 'px">';
+  for (var x = b.from; x <= b.to; x++) h += '<i style="top:' + (PAD + (x - b.from) * hpx) + 'px">' + hourLabel(x) + '</i>';
+  return h + '</div>';
+}
+function nowLine(d, b, hpx) {
+  var t = today(); if (d !== t) return '';
+  var m = toMin(L.localView(Date.now(), L.TEHRAN).time);
+  if (m < b.from * 60 || m > b.to * 60) return '';
+  return '<div class="tl-now" style="top:' + (PAD + (m - b.from * 60) * hpx / 60) + 'px"></div>';
+}
+function tlColumn(d, b, hpx, withTime) {
+  var h = '<div class="tl-col d' + L.weekday(d) + (d === today() ? ' today' : '') + '" data-act="slot" data-d="' + d + '" data-from="' + b.from + '" data-hpx="' + hpx + '" style="--hpx:' + hpx + 'px;height:' + ((b.to - b.from) * hpx + 2 * PAD) + 'px">';
+  L.layoutDay(tlItems(d)).forEach(function (o) {
+    var s = sess(o.id), c = client(s.clientId) || { name: '(حذف‌شده)', tz: L.TEHRAN };
+    var top = PAD + (o.start - b.from * 60) * hpx / 60, ht = Math.max((o.end - o.start) * hpx / 60, 20), w = 100 / o.lanes;
+    var cls = s.status === 'held' ? ' held' : L.isAbsence(s) ? ' abs' : needsStatus(s) ? ' pend' : '';
+    var ic = s.status === 'held' ? '✓ ' : needsStatus(s) ? '؟ ' : '';
+    var warn = L.dstShift(s, c.tz) ? ' ⚠' : '';
+    if (!withTime && o.lanes > 1) cls += ' narrow';
+    h += '<div class="tb' + cls + '" data-act="session" data-id="' + s.id + '" style="top:' + (top + 1) + 'px;height:' + (ht - 2) + 'px;inset-inline-start:calc(' + (o.lane * w) + '% + 2px);width:calc(' + w + '% - 4px)">' +
+      '<b>' + ic + esc(c.name) + (withTime ? '' : warn) + '</b>' + (withTime ? '<small>' + fa(s.time) + '–' + fa(L.endTime(s.time, s.minutes)) + warn + '</small>' : '') + '</div>';
+  });
+  return h + nowLine(d, b, hpx) + '</div>';
+}
+function showGhost(col, e) {
+  var r = col.getBoundingClientRect(), hpx = +col.dataset.hpx, from = +col.dataset.from;
+  var m = Math.floor((from * 60 + (e.clientY - r.top - PAD) * 60 / hpx) / 30) * 30;
+  if (m < from * 60) m = from * 60;
+  var d = col.dataset.d; if (m >= 1440) { d = L.addDays(d, 1); m -= 1440; }
+  var time = p2(Math.floor(m / 60)) + ':' + p2(m % 60), shown = m + (d === col.dataset.d ? 0 : 1440);
+  document.querySelectorAll('.tl-ghost').forEach(function (g) { g.remove(); });
+  var g = document.createElement('div');
+  g.className = 'tl-ghost'; g.dataset.act = 'slot-new'; g.dataset.d = d; g.dataset.t = time;
+  g.style.top = (PAD + (shown - from * 60) * hpx / 60 + 1) + 'px'; g.style.height = (hpx - 2) + 'px';
+  g.textContent = '+ ' + fa(time);
+  col.appendChild(g);
+}
+function updateNow() {
+  document.querySelectorAll('.tl-col.today').forEach(function (col) {
+    var old = col.querySelector('.tl-now'), b = { from: +col.dataset.from, to: 99 };
+    var tmp = document.createElement('div'); tmp.innerHTML = nowLine(col.dataset.d, b, +col.dataset.hpx);
+    if (old) old.remove(); if (tmp.firstChild) col.appendChild(tmp.firstChild);
+  });
+}
+setInterval(function () { if (!document.hidden) updateNow(); }, 60000);
+function modeToggle(key) {
+  var v = S.settings[key] || 'timeline';
+  return '<div class="toggle">' + [['timeline', 'زمان‌بندی'], ['list', 'فهرست']].map(function (x) {
+    return '<button class="seg' + (v === x[0] ? ' on' : '') + '" data-act="view-mode" data-k="' + key + '" data-v="' + x[0] + '">' + x[1] + '</button>';
+  }).join('') + '</div>';
+}
+function tlDayHtml(d) {
+  var b = tlBounds([d]), list = daySessions(d);
+  var busy = list.filter(function (s) { return !L.isAbsence(s); });
+  var mins = busy.reduce(function (a, s) { return a + s.minutes; }, 0);
+  return '<div class="dayh d' + L.weekday(d) + '"><b>' + L.weekdayName(d) + '</b><span>' + L.jDateStr(d) + '، ' + L.gDateStr(d) + '</span><span>' + (list.length ? fa(list.length) + ' جلسه، ' + fa(mins) + ' دقیقه' : 'بدون جلسه') + '</span></div>' +
+    '<div class="tl-day"><div class="tl-wrap">' + tlAxis(b, HPX_DAY) + tlColumn(d, b, HPX_DAY, true) + '</div></div>' +
+    '<p class="tl-note">ساعت‌ها به وقت تهران. روی جای خالی بزن تا ساعتش انتخاب شود، بعد «+» را بزن.</p>';
+}
+
+// در نمای زمان‌بندی، جلسه‌های تمام‌شده‌ی امروز هم اینجا می‌آیند تا دکمه‌ی سریع «برگزار شد» داشته باشند.
+function pendingList() {
+  var t = today(), withToday = (S.settings.todayMode || 'timeline') === 'timeline';
+  return S.sessions.filter(function (s) { return (withToday ? s.date <= t : s.date < t) && needsStatus(s); }).sort(L.bySortKey);
+}
+function pendingHtml() {
+  var pend = pendingList(), t = today(), compact = (S.settings.todayMode || 'timeline') === 'timeline';
+  if (!pend.length) return '';
+  var h = '<div class="sec" style="display:flex;justify-content:space-between;align-items:center">⚠ ' + fa(pend.length) + ' جلسه‌ی تمام‌شده هنوز وضعیت ندارد' +
+    (pend.length > 1 ? '<button class="btn xs ok" data-act="held-all">همه برگزار شد</button>' : '') + '</div>';
+  if (compact) return h + '<section class="card" style="padding:4px 12px">' + pend.map(function (s) {
+    var c = client(s.clientId) || { name: '(حذف‌شده)' };
+    return '<div class="prow d' + L.weekday(s.date) + '" data-act="session" data-id="' + s.id + '"><i class="dot"></i><span class="pn"><b>' + esc(c.name) + '</b> <small>' + (s.date === t ? '' : L.weekdayName(s.date) + ' ' + L.jDateStr(s.date) + '، ') + fa(s.time) + '</small></span>' +
+      '<button class="btn xs ok" data-act="held" data-id="' + s.id + '">✓ برگزار شد</button></div>';
+  }).join('') + '</section>';
+  return h + pend.map(function (s) { return '<div class="day d' + L.weekday(s.date) + '"><div class="small muted">' + L.weekdayName(s.date) + ' ' + L.jDateStr(s.date) + '</div>' + sessionCard(s, true) + '</div>'; }).join('');
+}
 function viewToday() {
-  var t = today(), h = backupBanner();
+  var t = today(), d = S.day || t, h = backupBanner();
   if (!S.clients.length) h += '<div class="empty">برای شروع، اول یک مراجع اضافه کن.<br><br><button class="btn" data-act="new-client">افزودن مراجع</button></div>';
-  var pend = S.sessions.filter(function (s) { return s.date < t && needsStatus(s); }).sort(L.bySortKey);
-  if (pend.length) {
-    h += '<div class="sec" style="display:flex;justify-content:space-between;align-items:center">⚠ ' + fa(pend.length) + ' جلسه‌ی گذشته هنوز وضعیت ندارد' +
-      (pend.length > 1 ? '<button class="btn xs ok" data-act="held-all">همه برگزار شد</button>' : '') + '</div>' +
-      pend.map(function (s) { return '<div class="day d' + L.weekday(s.date) + '"><div class="small muted">' + L.weekdayName(s.date) + ' ' + L.jDateStr(s.date) + '</div>' + sessionCard(s, true) + '</div>'; }).join('');
-  }
-  h += dayBlock(t, false) + dayBlock(L.addDays(t, 1), true);
-  return { title: 'امروز', sub: L.weekdayName(t) + ' ' + L.jDateStr(t, true) + '، ' + L.gDateStr(t), html: h };
+  h += modeToggle('todayMode') +
+    '<div class="weeknav"><button class="btn ghost sm" data-act="day" data-d="-1">روز قبل</button><button class="btn ghost sm" data-act="day" data-d="0">امروز</button><button class="btn ghost sm" data-act="day" data-d="1">روز بعد</button></div>';
+  if (d === t) h += pendingHtml();
+  if ((S.settings.todayMode || 'timeline') === 'timeline') h += tlDayHtml(d);
+  else h += dayBlock(d, false) + dayBlock(L.addDays(d, 1), true);
+  return { title: d === t ? 'امروز' : L.weekdayName(d) + (d === L.addDays(t, 1) ? ' (فردا)' : d === L.addDays(t, -1) ? ' (دیروز)' : ''), sub: L.weekdayName(d) + ' ' + L.jDateStr(d, true) + '، ' + L.gDateStr(d), html: h };
 }
 function viewWeek() {
-  var t = today(), ws = S.week || L.weekStart(t), we = L.addDays(ws, 6), flagged = 0;
-  var h = '<div class="weeknav"><button class="btn ghost sm" data-act="week" data-d="-7">هفته‌ی قبل</button><button class="btn ghost sm" data-act="week" data-d="0">این هفته</button><button class="btn ghost sm" data-act="week" data-d="7">هفته‌ی بعد</button></div>';
-  var body = '';
-  for (var i = 0; i < 7; i++) {
-    var d = L.addDays(ws, i);
-    daySessions(d).forEach(function (s) { var c = client(s.clientId); if (c && L.dstShift(s, c.tz)) flagged++; });
-    body += dayBlock(d, true);
-  }
+  var t = today(), ws = S.week || L.weekStart(t), we = L.addDays(ws, 6), flagged = 0, days = [];
+  for (var i = 0; i < 7; i++) days.push(L.addDays(ws, i));
+  var h = modeToggle('weekMode') + '<div class="weeknav"><button class="btn ghost sm" data-act="week" data-d="-7">هفته‌ی قبل</button><button class="btn ghost sm" data-act="week" data-d="0">این هفته</button><button class="btn ghost sm" data-act="week" data-d="7">هفته‌ی بعد</button></div>';
+  days.forEach(function (d) { daySessions(d).forEach(function (s) { var c = client(s.clientId); if (c && L.dstShift(s, c.tz)) flagged++; }); });
   if (flagged) h += '<div class="banner">⚠ این هفته ساعت محلی ' + fa(flagged) + ' جلسه به‌خاطر تغییر ساعت تابستانی/زمستانی جابه‌جا شده است.</div>';
+  var body = '';
+  if ((S.settings.weekMode || 'timeline') === 'timeline') {
+    var b = tlBounds(days);
+    body = '<div class="wk" data-ws="' + ws + '"><div class="wk-grid"><div class="wk-c"></div>' + days.map(function (d) {
+      var n = daySessions(d).length;
+      return '<div class="wk-h d' + L.weekday(d) + (d === t ? ' today' : '') + '" data-act="open-day" data-d="' + d + '"><b>' + L.weekdayName(d) + '</b><span>' + L.jDateStr(d) + (n ? '، ' + fa(n) + ' جلسه' : '') + '</span></div>';
+    }).join('') + tlAxis(b, HPX_WEEK) + days.map(function (d) { return tlColumn(d, b, HPX_WEEK, false); }).join('') + '</div></div>';
+  } else days.forEach(function (d) { body += dayBlock(d, true); });
   var inc = L.incomeSummary(S.sessions, ws, we), n = S.sessions.filter(function (s) { return s.date >= ws && s.date <= we; }).length;
   return { title: 'هفته', sub: L.jDateStr(ws) + ' تا ' + L.jDateStr(we, true) + '، ' + fa(n) + ' جلسه، کسب‌شده ' + money(inc.earned), html: h + body };
 }
+// بعد از رندر: اندازه و جای اسکرول جدول هفته
+function layoutWeek(prev) {
+  var wk = $('.wk'); if (!wk) return;
+  var tabs = document.querySelector('.tabs').offsetHeight, top = wk.getBoundingClientRect().top + window.scrollY;
+  wk.style.height = Math.max(340, window.innerHeight - top - tabs - 10) + 'px';
+  var cw = Math.max(100, Math.floor((wk.clientWidth - 40) / 3)); wk.style.setProperty('--cw', cw + 'px');
+  if (prev && prev.ws === wk.dataset.ws) { wk.scrollTop = prev.top; wk.scrollLeft = prev.left; return; }
+  var ws = wk.dataset.ws, t = today(), idx = L.diffDays(ws, t), first = null;
+  for (var i = 0; i < 7; i++) daySessions(L.addDays(ws, i)).forEach(function (s) { var m = toMin(s.time); if (first === null || m < first) first = m; });
+  var from = +wk.querySelector('.tl-col').dataset.from;
+  wk.scrollTop = first === null ? 0 : Math.max(0, (first - from * 60 - 30) * HPX_WEEK / 60);
+  if (idx >= 2 && idx <= 6) { var x = (idx - 1) * cw; wk.scrollLeft = -x; if (wk.scrollLeft === 0) wk.scrollLeft = x; }
+}
 function incomeRange() {
   var t = today();
+  if (S.incMode === 'day') {
+    var d = S.incDay || t;
+    return { from: d, to: d, label: L.weekdayName(d) + ' ' + L.jDateStr(d, true) + '، ' + L.gDateStr(d) + (d === t ? ' (امروز)' : '') };
+  }
   if (S.incMode === 'week') {
     var ws = S.incWeek || L.weekStart(t), we = L.addDays(ws, 6);
     return { from: ws, to: we, label: L.jDateStr(ws) + ' تا ' + L.jDateStr(we, true) };
@@ -293,16 +440,17 @@ function incomeRange() {
   return { from: r[0], to: r[1], label: L.J_MONTHS[m.jm - 1] + ' ' + fa(m.jy) };
 }
 function incToggle() {
-  return '<div class="toggle">' + [['week', 'هفتگی'], ['month', 'ماهانه'], ['due', 'طلب‌ها']].map(function (x) {
+  return '<div class="toggle">' + [['day', 'روزانه'], ['week', 'هفتگی'], ['month', 'ماهانه'], ['due', 'طلب‌ها']].map(function (x) {
     return '<button class="seg' + (S.incMode === x[0] ? ' on' : '') + '" data-act="inc-mode" data-v="' + x[0] + '">' + x[1] + '</button>';
   }).join('') + '</div>';
 }
 function viewIncome() {
   if (S.incMode === 'due') return viewDue();
-  var r = incomeRange(), inc = L.incomeSummary(S.sessions, r.from, r.to), isWeek = S.incMode === 'week';
+  var r = incomeRange(), inc = L.incomeSummary(S.sessions, r.from, r.to), mode = S.incMode;
   var rec = L.receivedSummary(S.payments, r.from, r.to), bal = L.clientBalances(S.invoices, S.payments);
+  var nav = { day: ['روز قبل', 'امروز', 'روز بعد'], week: ['هفته‌ی قبل', 'این هفته', 'هفته‌ی بعد'], month: ['ماه قبل', 'این ماه', 'ماه بعد'] }[mode];
   var h = incToggle() +
-    '<div class="weeknav"><button class="btn ghost sm" data-act="inc-nav" data-d="-1">' + (isWeek ? 'هفته‌ی قبل' : 'ماه قبل') + '</button><button class="btn ghost sm" data-act="inc-nav" data-d="0">' + (isWeek ? 'این هفته' : 'این ماه') + '</button><button class="btn ghost sm" data-act="inc-nav" data-d="1">' + (isWeek ? 'هفته‌ی بعد' : 'ماه بعد') + '</button></div>' +
+    '<div class="weeknav"><button class="btn ghost sm" data-act="inc-nav" data-d="-1">' + nav[0] + '</button><button class="btn ghost sm" data-act="inc-nav" data-d="0">' + nav[1] + '</button><button class="btn ghost sm" data-act="inc-nav" data-d="1">' + nav[2] + '</button></div>' +
     '<div class="tiles" style="margin-top:10px">' +
     '<div class="tile big"><small>درآمد کسب‌شده (تومانِ تعرفه)</small><b>' + money(inc.earned) + '</b> <em>تومان</em><small>' + L.numWords(inc.earned) + ' تومان</small></div>' +
     '<div class="tile big"><small>درآمد دریافتی (تومانِ نرخ روز دریافت)</small><b>' + money(rec.total) + '</b> <em>تومان، ' + fa(rec.count) + ' پرداخت</em></div>' +
@@ -311,6 +459,15 @@ function viewIncome() {
     '<div class="tile"><small>گذشته و بی‌وضعیت</small><b>' + fa(inc.pending) + '</b> <em>، ' + money(inc.pendingAmount) + '</em></div>' +
     '<div class="tile"><small>پیش‌رو در این بازه</small><b>' + fa(inc.upcoming) + '</b> <em>، ' + money(inc.upcomingAmount) + '</em></div></div>';
   if (inc.pending) h += '<p class="small muted">جلسه‌های بی‌وضعیت در درآمد حساب نشده‌اند؛ وضعیتشان را در تب «امروز» ثبت کن.</p>';
+  if (mode !== 'day') {
+    var t = today(), days = L.dailyBreakdown(S.sessions, S.payments, r.from, r.to).filter(function (x) { return mode === 'week' || x.sessions || x.received; });
+    h += '<h2 class="sec">روزبه‌روز</h2><section class="card">' + (days.length ? days.map(function (x) {
+      var zero = !x.earned && !x.received;
+      return '<div class="dline d' + L.weekday(x.date) + (zero ? ' zero' : '') + '" data-act="inc-day" data-d="' + x.date + '"><span class="dn"><i class="dot"></i><span>' + L.weekdayName(x.date) + ' ' + L.jDateStr(x.date) + (x.date === t ? ' (امروز)' : '') +
+        '<br><small class="muted">' + (!x.sessions ? 'بدون جلسه' : x.held ? fa(x.held) + ' برگزارشده از ' + fa(x.sessions) + ' جلسه، ' + fa(x.minutes) + ' دقیقه' : fa(x.sessions) + ' جلسه') + (x.payments ? '، ' + fa(x.payments) + ' پرداخت' : '') + '</small></span></span>' +
+        '<span class="dv"><b>' + money(x.earned) + '</b>' + (x.received ? '<small>دریافتی ' + money(x.received) + '</small>' : '') + '</span></div>';
+    }).join('') : '<p class="muted small">در این ماه جلسه یا پرداختی نیست.</p>') + '</section>';
+  }
   Object.keys(rec.byClient).forEach(function (id) { if (!inc.byClient[id]) inc.byClient[id] = { held: 0, minutes: 0, earned: 0, chargedAbs: 0, freeAbs: 0, pending: 0 }; });
   var rows = Object.keys(inc.byClient).map(function (id) { return { id: id, v: inc.byClient[id] }; })
     .filter(function (x) { return x.v.held || x.v.chargedAbs || x.v.freeAbs || x.v.pending || rec.byClient[x.id]; })
@@ -355,12 +512,16 @@ function viewSettings() {
     '<section class="card pad"><h3>قفل برنامه</h3><p class="small">' + (st.pinHash ? '✓ قفل فعال است؛ با باز کردن برنامه یا برگشتن به آن بعد از یک دقیقه، رمز خواسته می‌شود.' : 'قفل غیرفعال است.') + '</p>' +
     '<p class="muted small">رمز چهاررقمی فقط جلوی دیده شدن اتفاقی را می‌گیرد و داده را رمزگذاری نمی‌کند. اگر رمز را فراموش کنی، تنها راه پاک کردن داده و بازیابی از فایل پشتیبان است.</p>' +
     '<div class="acts">' + (st.pinHash ? '<button class="btn ghost" data-act="pin-set">تغییر رمز</button><button class="btn ghost danger" data-act="pin-off">حذف قفل</button>' : '<button class="btn ghost" data-act="pin-set">تعیین رمز</button>') + '</div></section>' +
+    '<section class="card pad"><h3>بازه‌ی زمان‌بندی</h3><p class="muted small">ساعت شروع و پایان جدول روز و هفته، به وقت تهران. اگر جلسه‌ای بیرون از این بازه باشد، جدول همان روز یا هفته خودکار بزرگ‌تر می‌شود.</p>' +
+    '<div class="jdp"><label class="fld" style="flex:1"><span>از ساعت</span><select id="tl-s">' + range(0, 12).map(function (x) { return '<option value="' + x + '"' + (x === tlRange()[0] ? ' selected' : '') + '>' + hourLabel(x) + '</option>'; }).join('') + '</select></label>' +
+    '<label class="fld" style="flex:1"><span>تا ساعت</span><select id="tl-e">' + range(14, 24).map(function (x) { return '<option value="' + x + '"' + (x === tlRange()[1] ? ' selected' : '') + '>' + (x === 24 ? '۲۴:۰۰' : hourLabel(x)) + '</option>'; }).join('') + '</select></label></div>' +
+    '<button class="btn" data-act="save-tl">ذخیره‌ی بازه</button></section>' +
     '<section class="card pad"><h3>پیام یادآوری</h3><label class="fld"><textarea id="set-tpl" rows="5">' + esc(st.reminderTemplate) + '</textarea></label>' +
     '<p class="muted small">جای‌گذارها: {روز} {تاریخ} {تاریخ_میلادی} {ساعت} {مدت} {لینک} {پلتفرم} {نام}. روز، تاریخ و ساعت به وقت محلی مراجع پر می‌شوند.</p>' +
     '<div class="acts"><button class="btn" data-act="save-tpl">ذخیره‌ی متن</button><button class="btn ghost" data-act="reset-tpl">متن پیش‌فرض</button></div></section>' +
     '<section class="card pad"><h3>ذخیره‌سازی</h3><p id="persist" class="small">در حال بررسی…</p>' +
     '<p class="muted small">همه‌ی داده فقط روی همین گوشی و در همین مرورگر می‌ماند.</p><button class="btn ghost" data-act="persist">درخواست ذخیره‌ی پایدار</button></section>' +
-    '<p class="muted small center">دفتر جلسات، نسخه‌ی ۲.۰، ' + fa(S.clients.length) + ' مراجع، ' + fa(S.sessions.length) + ' جلسه</p>';
+    '<p class="muted small center">دفتر جلسات، نسخه‌ی ۲.۱، ' + fa(S.clients.length) + ' مراجع، ' + fa(S.sessions.length) + ' جلسه</p>';
   setTimeout(showPersist, 0);
   return { title: 'تنظیمات', sub: '', html: h };
 }
@@ -369,8 +530,11 @@ function render() {
   document.querySelectorAll('.tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === S.tab); });
   $('#fab').hidden = !(S.tab === 'today' || S.tab === 'week') || !S.clients.length;
   var v = { today: viewToday, week: viewWeek, income: viewIncome, clients: viewClients, settings: viewSettings }[S.tab]();
+  var ow = $('.wk'), prev = ow ? { ws: ow.dataset.ws, top: ow.scrollTop, left: ow.scrollLeft } : null;
   $('#title').textContent = v.title; $('#subtitle').textContent = v.sub; $('#main').innerHTML = v.html;
+  layoutWeek(prev);
 }
+window.addEventListener('resize', function () { var w = $('.wk'); if (w) layoutWeek({ ws: w.dataset.ws, top: w.scrollTop, left: w.scrollLeft }); });
 
 /* ===== برگه‌ی جلسه ===== */
 function openSession(id) {
@@ -429,13 +593,13 @@ function openSessionForm(id, preset) {
   var list = S.clients.filter(function (c) { return !c.archived || (s && c.id === s.clientId); });
   if (!list.length) { toast('اول یک مراجع اضافه کن'); openClientForm(null); return; }
   preset = preset || {};
-  var date = s ? s.date : preset.date || today(), time = s ? s.time : S.settings.lastTime || '18:00', minutes = s ? s.minutes : 60;
+  var date = s ? s.date : preset.date || today(), time = s ? s.time : preset.time || S.settings.lastTime || '18:00', minutes = s ? s.minutes : 60;
+  var cid = s ? s.clientId : (client(preset.clientId) ? preset.clientId : ''), cName = cid ? client(cid).name : '';
   var h = '<div class="sh-head"><h2>' + (s ? 'ویرایش جلسه' : 'جلسه‌ی جدید') + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
     '<form id="sf" data-id="' + (s ? s.id : '') + '" autocomplete="off">' +
-    '<label class="fld"><span>مراجع</span><select name="client"' + (s ? ' disabled' : '') + '>' + list.map(function (c) {
-      var sel = s ? s.clientId === c.id : preset.clientId === c.id;
-      return '<option value="' + c.id + '"' + (sel ? ' selected' : '') + '>' + esc(c.name) + '</option>';
-    }).join('') + '</select></label>' +
+    '<div class="fld"><span>مراجع</span><input type="hidden" name="client" value="' + cid + '">' +
+    (s ? '<input value="' + esc(cName) + '" disabled>' :
+      '<div class="csel"><input type="search" id="cq" enterkeyhint="search" placeholder="جستجوی نام یا کد…" value="' + esc(cName) + '"><div class="copts" id="copts"></div></div>') + '</div>' +
     '<div class="fld"><span>تاریخ (به وقت تهران)</span>' + jDatePicker(date, 'd') + '</div>' +
     '<label class="fld"><span>ساعت شروع (به وقت تهران)</span><input type="time" name="time" value="' + time + '" required></label>' +
     '<label class="fld"><span>مدت (دقیقه)' + (s && s.invoiceId ? '، در صورت‌حساب و قفل' : '') + '</span><input name="minutes" inputmode="numeric" value="' + fa(minutes) + '" required' + (s && s.invoiceId ? ' readonly' : '') + '></label>' +
@@ -444,7 +608,43 @@ function openSessionForm(id, preset) {
     (s && s.seriesId && seriesActive(s.seriesId) ? '<label class="chk"><input type="checkbox" name="applySeries"> <span>ساعت و مدت را روی جلسه‌های بعدیِ این تکرار هم اعمال کن</span></label>' : '') +
     '<div class="preview" id="sf-prev"></div><button class="btn block" type="submit">ذخیره</button></form>';
   openSheet(h);
+  if (!s) clientOpts($('#sf'), !cid);
   sessionPreview($('#sf'));
+}
+function activeClients() { return S.clients.filter(function (c) { return !c.archived; }); }
+function clientOpts(form, show, all) {
+  var box = $('#copts', form); if (!box) return;
+  if (!show) { box.innerHTML = ''; return; }
+  var q = all ? '' : $('#cq', form).value, list = L.rankClients(activeClients(), S.sessions, q, today()), sel = form.elements.client.value;
+  box.innerHTML = list.slice(0, 8).map(function (c) {
+    return '<button type="button" class="copt" data-act="pick-client" data-id="' + c.id + '"' + (c.id === sel ? ' style="border-color:var(--accent)"' : '') + '><span>' + esc(c.name) + '</span><small>' + esc(tzShort(c.tz)) + '</small></button>';
+  }).join('') +
+    (list.length > 8 ? '<p class="muted small">و ' + fa(list.length - 8) + ' مراجع دیگر؛ چند حرف بیشتر بنویس.</p>' : '') +
+    (!list.length ? '<p class="muted small">مراجعی با این نام پیدا نشد.</p>' : '');
+}
+function pickClient(form, id) {
+  var c = client(id); if (!c) return;
+  form.elements.client.value = id; $('#cq', form).value = c.name; $('#copts', form).innerHTML = '';
+  $('#cq', form).blur(); sessionPreview(form);
+}
+function clashLine(x) {
+  var c = client(x.other.clientId) || { name: '—' };
+  return L.weekdayName(x.session.date) + ' ' + L.jDateStr(x.session.date) + '، با ' + c.name + ' (' + fa(x.other.time) + '–' + fa(L.endTime(x.other.time, x.other.minutes)) + ')';
+}
+// جلسه‌هایی که ذخیره می‌شوند؛ برای پیش‌نمایش و هشدار تداخل
+function formCands(form, c) {
+  var s = form.dataset.id ? sess(form.dataset.id) : null;
+  var date = readJdp(form, 'd'), time = form.elements.time.value, minutes = L.parseIntInput(form.elements.minutes.value);
+  if (!/^\d\d:\d\d$/.test(time) || !(minutes > 0)) return [];
+  if (s) {
+    var out = [Object.assign({}, s, { date: date, time: time, minutes: minutes })];
+    if (form.elements.applySeries && form.elements.applySeries.checked)
+      S.sessions.forEach(function (x) { if (x.seriesId === s.seriesId && x.id !== s.id && x.status === 'scheduled' && x.date > s.date && !x.invoiceId) out.push(Object.assign({}, x, { time: time, minutes: minutes })); });
+    return out;
+  }
+  if (form.elements.repeat && form.elements.repeat.checked)
+    return L.seriesDates({ startDate: date, generatedUntil: null }, today()).map(function (d, i) { return { id: '_' + i, date: d, time: time, minutes: minutes, status: 'scheduled' }; });
+  return [{ id: '_', date: date, time: time, minutes: minutes, status: 'scheduled' }];
 }
 function sessionPreview(form) {
   var s = form.dataset.id ? sess(form.dataset.id) : null, c = client(form.elements.client.value);
@@ -453,21 +653,20 @@ function sessionPreview(form) {
   if (!c || !/^\d\d:\d\d$/.test(time)) { prev.innerHTML = ''; return; }
   var tmp = { id: '_', date: date, time: time, minutes: minutes > 0 ? minutes : 0 }, lv = L.clientLocal(tmp, c.tz);
   var rate = s ? s.rateUsed : L.effectiveRate(c, S.settings), amt = minutes > 0 ? L.sessionAmount(rate, minutes) : 0;
-  var st = toMin(time), en = st + (minutes > 0 ? minutes : 0);
-  var clash = S.sessions.filter(function (x) {
-    if (x.date !== date || (s && x.id === s.id)) return false;
-    var a = toMin(x.time); return a < en && st < a + x.minutes;
-  })[0];
+  var cl = L.findClashes(formCands(form, c), S.sessions), many = formCands(form, c).length > 1;
   prev.innerHTML = 'به وقت مراجع: <b>' + L.weekdayName(lv.date) + ' ' + L.jDateStr(lv.date) + '، ' + fa(lv.time) + '</b> <span class="muted">(' + esc(tzLabel(c.tz)) + ')</span><br>' + L.gDateStr(lv.date) + '<br>' +
     'مبلغ: <b>' + money(amt) + ' تومان</b> <span class="muted">(تعرفه‌ی ' + money(rate) + ')</span>' +
     (L.dstShift(tmp, c.tz) ? '<br>⚠ در این هفته ساعت منطقه‌ی مراجع نسبت به هفته‌ی قبل عوض می‌شود.' : '') +
-    (clash ? '<br>⚠ تداخل با جلسه‌ی ' + esc((client(clash.clientId) || {}).name) + ' ساعت ' + fa(clash.time) : '');
+    (cl.length ? '<br><b style="color:var(--danger)">⚠ تداخل' + (many ? ' در ' + fa(cl.length) + ' مورد' : '') + ':</b><br>' + cl.slice(0, 4).map(function (x) { return esc(clashLine(x)); }).join('<br>') + (cl.length > 4 ? '<br>…' : '') : '');
 }
 function saveSession(form) {
   var s = form.dataset.id ? sess(form.dataset.id) : null;
   var date = readJdp(form, 'd'), time = form.elements.time.value, minutes = L.parseIntInput(form.elements.minutes.value);
+  if (!s && !client(form.elements.client.value)) return toast('مراجع را از فهرست انتخاب کن');
   if (!/^\d\d:\d\d$/.test(time)) return toast('ساعت شروع را وارد کن');
   if (!(minutes >= 5 && minutes <= 600)) return toast('مدت جلسه باید بین ۵ تا ۶۰۰ دقیقه باشد');
+  var cl = L.findClashes(formCands(form), S.sessions);
+  if (cl.length && !confirm('⚠ این ساعت با جلسه‌ی دیگری تداخل دارد:\n' + cl.slice(0, 6).map(clashLine).join('\n') + (cl.length > 6 ? '\n… و ' + fa(cl.length - 6) + ' مورد دیگر' : '') + '\n\nبا این حال ذخیره شود؟')) return;
   var puts = { sessions: [] };
   if (!s) {
     var c = client(form.elements.client.value), rate = L.effectiveRate(c, S.settings);
@@ -516,7 +715,7 @@ function setStatus(id, v, reopen) {
   return commit({ sessions: [upd] }).then(function () { Object.assign(s, upd); render(); if (reopen) openSession(id); else toast('ثبت شد: ' + L.STATUS[v]); });
 }
 function heldAll() {
-  var t = today(), list = S.sessions.filter(function (s) { return s.date < t && needsStatus(s); });
+  var list = pendingList();
   if (!list.length || !confirm(fa(list.length) + ' جلسه‌ی گذشته «برگزارشده» ثبت شود؟\nاگر غیبت یا لغوی بین آن‌هاست، اول همان را جدا ثبت کن.')) return;
   var ups = list.map(function (s) { return Object.assign({}, s, { status: 'held', forgiven: false }); });
   commit({ sessions: ups }).then(function () { ups.forEach(function (n) { Object.assign(sess(n.id), n); }); render(); toast(fa(ups.length) + ' جلسه ثبت شد'); });
@@ -992,7 +1191,7 @@ function extendSeries() {
 document.addEventListener('click', function (e) {
   if (locked && !e.target.closest('#lock')) return;
   var tab = e.target.closest('[data-tab]');
-  if (tab) { S.tab = tab.dataset.tab; render(); window.scrollTo(0, 0); return; }
+  if (tab) { S.tab = tab.dataset.tab; if (S.tab === 'today') S.day = null; render(); window.scrollTo(0, 0); return; }
   var chip = e.target.closest('[data-min]');
   if (chip) { var f = chip.form; f.elements.minutes.value = fa(chip.dataset.min); sessionPreview(f); return; }
   var el = e.target.closest('[data-act]'); if (!el) return;
@@ -1014,7 +1213,18 @@ document.addEventListener('click', function (e) {
     case 'stop-series-c': var cid = el.dataset.cid; return stopSeries(el.dataset.sid, today(), function () { openClient(cid); });
     case 'new-session':
       var ws = S.week || L.weekStart(today());
-      return openSessionForm(null, { date: S.tab === 'week' && ws !== L.weekStart(today()) ? ws : today() });
+      return openSessionForm(null, { date: S.tab === 'week' ? (ws !== L.weekStart(today()) ? ws : today()) : S.day || today() });
+    case 'pick-client': return pickClient(el.closest('form'), id);
+    case 'slot': return showGhost(el, e);
+    case 'slot-new': return openSessionForm(null, { date: el.dataset.d, time: el.dataset.t });
+    case 'open-day': S.tab = 'today'; S.day = el.dataset.d === today() ? null : el.dataset.d; render(); window.scrollTo(0, 0); return;
+    case 'day': var dd = +el.dataset.d; S.day = dd === 0 ? null : L.addDays(S.day || today(), dd); if (S.day === today()) S.day = null; render(); return;
+    case 'view-mode': var vm = {}; vm[el.dataset.k] = el.dataset.v; return saveSettings(vm);
+    case 'inc-day': S.incMode = 'day'; S.incDay = el.dataset.d === today() ? null : el.dataset.d; render(); window.scrollTo(0, 0); return;
+    case 'save-tl':
+      var a = +$('#tl-s').value, b2 = +$('#tl-e').value;
+      if (b2 - a < 4) return toast('بازه باید دست‌کم ۴ ساعت باشد');
+      return saveSettings({ tlStart: a, tlEnd: b2 }, 'بازه‌ی زمان‌بندی ذخیره شد');
     case 'new-session-c': return openSessionForm(null, { clientId: id });
     case 'new-client': return openClientForm(null);
     case 'client': e.preventDefault(); return openClient(id);
@@ -1025,7 +1235,8 @@ document.addEventListener('click', function (e) {
     case 'inc-mode': S.incMode = el.dataset.v; render(); return;
     case 'inc-nav':
       var n = +el.dataset.d;
-      if (S.incMode === 'week') S.incWeek = n === 0 ? null : L.addDays(S.incWeek || L.weekStart(today()), 7 * n);
+      if (S.incMode === 'day') { S.incDay = n === 0 ? null : L.addDays(S.incDay || today(), n); if (S.incDay === today()) S.incDay = null; }
+      else if (S.incMode === 'week') S.incWeek = n === 0 ? null : L.addDays(S.incWeek || L.weekStart(today()), 7 * n);
       else { var m = S.incMonth || L.toJalali(today()); S.incMonth = n === 0 ? null : L.addJMonth(m.jy, m.jm, n); }
       render(); return;
     case 'save-rate': return saveRate();
@@ -1068,9 +1279,20 @@ document.addEventListener('input', function (e) {
 ['input', 'change'].forEach(function (ev) {
   document.addEventListener(ev, function (e) {
     var f = e.target.form; if (!f) return;
+    if (e.target.id === 'cq' && ev === 'input') { f.elements.client.value = ''; clientOpts(f, true); }
     if (f.id === 'sf') sessionPreview(f); else if (f.id === 'vf') vacationPreview(f);
     else if (f.id === 'if') invoicePreview(f); else if (f.id === 'pf') paymentPreview(f);
   });
+});
+document.addEventListener('focusin', function (e) {
+  if (e.target.id !== 'cq') return;
+  var f = e.target.form;
+  if (f.elements.client.value) { e.target.select(); clientOpts(f, true, true); } else clientOpts(f, true);
+});
+document.addEventListener('keydown', function (e) {
+  if (e.target.id !== 'cq' || e.key !== 'Enter') return;
+  e.preventDefault();
+  var first = $('#copts .copt'); if (first) pickClient(e.target.form, first.dataset.id);
 });
 document.addEventListener('visibilitychange', function () {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }

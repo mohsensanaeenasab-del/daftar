@@ -446,6 +446,94 @@
     return { ok: true, counts: { clients: clients.length, sessions: sessions.length, invoices: invoices.length, payments: payments.length }, exportedAt: o.exportedAt };
   }
 
+  /* ---------- جستجوی مراجع (فارسی‌محور) ---------- */
+  // keepSpaces: فاصله‌ها یکی می‌شوند ولی می‌مانند (نیم‌فاصله همیشه حذف می‌شود)
+  function normFa(s, keepSpaces) {
+    var t = toEnDigits(s).toLowerCase()
+      .replace(/[يىئ]/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه').replace(/[أإآٱ]/g, 'ا').replace(/ؤ/g, 'و')
+      .replace(/[\u064B-\u065F\u0670\u0640\u200c\u200d\u200e\u200f]/g, '');
+    return keepSpaces ? t.replace(/\s+/g, ' ').trim() : t.replace(/\s+/g, '');
+  }
+  // هر کلمه‌ی جستجو باید در نام باشد. «محمدرضا» با «محمد رضا» هم جور است، ولی تکه‌ای که از وسط یک کلمه
+  // شروع شود و از مرز کلمه بگذرد (مثل «ارش» در «نگار شاه») جور نیست.
+  function matchClient(name, query) {
+    var n1 = normFa(name, true), words = n1.split(' '), n2 = words.join(''), starts = [], pos = 0;
+    words.forEach(function (w) { starts.push(pos); pos += w.length; });
+    var toks = String(query || '').split(/\s+/).map(function (x) { return normFa(x); }).filter(Boolean);
+    return toks.every(function (t) {
+      if (n1.indexOf(t) >= 0) return true;
+      return starts.some(function (i) { return n2.substr(i, t.length) === t; });
+    });
+  }
+  // فیلتر و مرتب‌سازی: شروع‌شونده با عبارت جستجو، بعد آخرین جلسه‌ی تا امروز (تازه‌تر بالاتر)، بعد نام.
+  function rankClients(clients, sessions, query, today) {
+    var last = {}, q = normFa(query || '');
+    sessions.forEach(function (s) { if (s.date <= today && (!last[s.clientId] || s.date > last[s.clientId])) last[s.clientId] = s.date; });
+    return clients.filter(function (c) { return matchClient(c.name, query); }).sort(function (a, b) {
+      if (q) { var pa = normFa(a.name).indexOf(q) === 0, pb = normFa(b.name).indexOf(q) === 0; if (pa !== pb) return pa ? -1 : 1; }
+      var la = last[a.id] || '', lb = last[b.id] || '';
+      if (la !== lb) return la > lb ? -1 : 1;
+      return String(a.name).localeCompare(String(b.name), 'fa');
+    });
+  }
+
+  /* ---------- تداخل جلسه‌ها ---------- */
+  function toMinutes(t) { var a = t.split(':'); return +a[0] * 60 + +a[1]; }
+  function absMin(date, time) { return diffDays('2000-01-01', date) * 1440 + toMinutes(time); }
+  // cands: جلسه‌های تازه یا ویرایش‌شده. با جلسه‌های دیگر (به‌جز لغو و غیبت) مقایسه می‌شوند؛ عبور از نیمه‌شب هم حساب است.
+  function findClashes(cands, sessions) {
+    var ids = {}, res = [];
+    cands.forEach(function (c) { ids[c.id] = 1; });
+    var others = sessions.filter(function (s) { return !ids[s.id] && !isAbsence(s); });
+    cands.forEach(function (c) {
+      if (isAbsence(c) || !(c.minutes > 0)) return;
+      var a = absMin(c.date, c.time), ae = a + c.minutes;
+      others.forEach(function (o) {
+        var b = absMin(o.date, o.time);
+        if (a < b + o.minutes && b < ae) res.push({ session: c, other: o });
+      });
+    });
+    return res;
+  }
+
+  /* ---------- چیدمان تایم‌لاین ---------- */
+  // items: [{id, start, end}] به دقیقه از نیمه‌شبِ همان روز. جلسه‌های هم‌پوشان در ستون‌های کنار هم قرار می‌گیرند.
+  function layoutDay(items) {
+    var sorted = items.slice().sort(function (a, b) { return a.start - b.start || b.end - a.end; });
+    var out = [], cluster = [], laneEnds = [], clusterEnd = -Infinity;
+    function flush() { var n = laneEnds.length; cluster.forEach(function (x) { x.lanes = n; }); cluster = []; laneEnds = []; }
+    sorted.forEach(function (it) {
+      if (it.start >= clusterEnd) { flush(); clusterEnd = -Infinity; }
+      var lane = -1;
+      for (var i = 0; i < laneEnds.length; i++) if (laneEnds[i] <= it.start) { lane = i; break; }
+      if (lane < 0) { lane = laneEnds.length; laneEnds.push(it.end); } else laneEnds[lane] = it.end;
+      var o = { id: it.id, start: it.start, end: it.end, lane: lane, lanes: 1 };
+      cluster.push(o); out.push(o); clusterEnd = Math.max(clusterEnd, it.end);
+    });
+    flush();
+    return out;
+  }
+  // بازه‌ی ساعت‌های نمایش: پیش‌فرض [h0, h1] که اگر جلسه‌ای بیرون از آن باشد، خودکار بزرگ می‌شود.
+  function timelineBounds(items, h0, h1) {
+    var from = h0 * 60, to = h1 * 60;
+    items.forEach(function (it) { if (it.start < from) from = it.start; if (it.end > to) to = it.end; });
+    return { from: Math.floor(from / 60), to: Math.min(Math.ceil(to / 60), 34) };
+  }
+
+  /* ---------- درآمد روزبه‌روز ---------- */
+  function dailyBreakdown(sessions, payments, from, to) {
+    var abs = computeAbsences(sessions), map = {}, out = [];
+    for (var d = from; d <= to; d = addDays(d, 1)) { map[d] = { date: d, sessions: 0, held: 0, minutes: 0, earned: 0, received: 0, payments: 0 }; out.push(map[d]); }
+    sessions.forEach(function (s) {
+      var r = map[s.date]; if (!r) return;
+      r.sessions++;
+      if (s.status === 'held') { r.held++; r.minutes += s.minutes; r.earned += s.amount; }
+      else if (isAbsence(s) && chargeInfo(s, abs).kind === 'charged') r.earned += s.amount;
+    });
+    payments.forEach(function (p) { var r = map[p.date]; if (r) { r.received += p.toman; r.payments++; } });
+    return out;
+  }
+
   /* ---------- پیام یادآوری ---------- */
   var OLD_TEMPLATE_V1 = 'سلام، وقت بخیر\nیادآوری جلسه: {روز} {تاریخ}، ساعت {ساعت} به وقت شما.\nلینک جلسه: {لینک}';
   var DEFAULT_TEMPLATE = 'سلام، وقت بخیر\nیادآوری جلسه: {روز} {تاریخ} ({تاریخ_میلادی})، ساعت {ساعت} به وقت شما.\nلینک جلسه: {لینک}';
@@ -479,6 +567,8 @@
     CUR: CUR, curInfo: curInfo, tomanToMinor: tomanToMinor, minorToToman: minorToToman, fmtCur: fmtCur, parseMinor: parseMinor,
     itemCharge: itemCharge, invoiceable: invoiceable, buildInvoice: buildInvoice, removeInvoiceItem: removeInvoiceItem,
     nextInvoiceNo: nextInvoiceNo, makePayment: makePayment, fxDiff: fxDiff, invoiceStatus: invoiceStatus, INV_STATUS: INV_STATUS,
-    clientBalances: clientBalances, uninvoiced: uninvoiced, receivedSummary: receivedSummary, invoiceText: invoiceText
+    clientBalances: clientBalances, uninvoiced: uninvoiced, receivedSummary: receivedSummary, invoiceText: invoiceText,
+    normFa: normFa, matchClient: matchClient, rankClients: rankClients, toMinutes: toMinutes, findClashes: findClashes,
+    layoutDay: layoutDay, timelineBounds: timelineBounds, dailyBreakdown: dailyBreakdown
   };
 });
