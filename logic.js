@@ -295,6 +295,116 @@
   function jMonthRange(jy, jm) { return [fromJalali(jy, jm, 1), fromJalali(jy, jm, jMonthLength(jy, jm))]; }
   function addJMonth(jy, jm, n) { var t = jy * 12 + (jm - 1) + n; return { jy: Math.floor(t / 12), jm: t % 12 + 1 }; }
 
+
+  /* ---------- ارز، صورت‌حساب و پرداخت ---------- */
+  // مبلغ ارزی به «واحد خرد» ذخیره می‌شود: سنت برای دلار و یورو، خود تومان برای تومان. نرخ = تومان به‌ازای یک واحد ارز.
+  var CUR = { USD: { minor: 100, name: 'دلار' }, EUR: { minor: 100, name: 'یورو' }, TMN: { minor: 1, name: 'تومان' } };
+  function curInfo(c) { return CUR[c] || CUR.USD; }
+  function tomanToMinor(toman, rate, cur) { // گرد نیمه رو به بالا، با حساب صحیح
+    var m = curInfo(cur).minor; if (cur === 'TMN') return toman;
+    return Math.floor((2 * toman * m + rate) / (2 * rate));
+  }
+  function minorToToman(minor, rate, cur) {
+    var m = curInfo(cur).minor; if (cur === 'TMN') return minor;
+    return Math.floor((2 * minor * rate + m) / (2 * m));
+  }
+  function fmtCur(minor, cur) {
+    var ci = curInfo(cur), neg = minor < 0, a = Math.abs(minor);
+    if (ci.minor === 1) return (neg ? '−' : '') + money(a) + ' ' + ci.name;
+    var whole = Math.floor(a / 100), cents = a % 100;
+    return (neg ? '−' : '') + money(whole) + '٫' + faNum(pad(cents)) + ' ' + ci.name;
+  }
+  function parseMinor(str, cur) {
+    var t = toEnDigits(str).replace(/[٫\/]/g, '.').replace(/[٬,،\s]/g, '');
+    if (curInfo(cur).minor === 1) return /^\d+$/.test(t) ? parseInt(t, 10) : NaN;
+    if (!/^\d+(\.\d{0,2})?$/.test(t)) return NaN;
+    var parts = t.split('.'), c = (parts[1] || '') + '00';
+    return parseInt(parts[0], 10) * 100 + parseInt(c.slice(0, 2), 10);
+  }
+  function itemCharge(s, abs) { return s.status === 'scheduled' ? s.amount : chargeInfo(s, abs).charge; }
+  function invoiceable(s, abs) { return !s.invoiceId && itemCharge(s, abs) > 0; }
+  function itemLabel(s, abs) {
+    if (s.status === 'scheduled') return isPast(s) ? 'بی‌وضعیت' : 'پیش‌رو';
+    if (s.status === 'held') return 'برگزارشده';
+    return STATUS[s.status] + ' (پولی)';
+  }
+  function buildInvoice(opts) { // {id, no, client, sessions, abs, issueDate, rate}
+    var c = opts.client, cur = c.currency || 'USD', rate = cur === 'TMN' ? 1 : opts.rate;
+    if (!opts.sessions.length) return { error: 'هیچ جلسه‌ای انتخاب نشده.' };
+    if (!(rate > 0) || rate % 1) return { error: 'نرخ ارز نامعتبر است.' };
+    var items = [], total = 0;
+    for (var i = 0; i < opts.sessions.length; i++) {
+      var s = opts.sessions[i];
+      if (s.clientId !== c.id) return { error: 'همه‌ی جلسه‌ها باید مال یک مراجع باشند.' };
+      if (s.invoiceId) return { error: 'یکی از جلسه‌ها قبلاً در صورت‌حساب دیگری است.' };
+      var amt = itemCharge(s, opts.abs);
+      if (!(amt > 0)) return { error: 'جلسه‌ی رایگان یا بخشیده‌شده در صورت‌حساب نمی‌آید.' };
+      items.push({ sessionId: s.id, amount: amt, date: s.date, minutes: s.minutes, label: itemLabel(s, opts.abs) });
+      total += amt;
+    }
+    items.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    return { invoice: { id: opts.id, no: opts.no, clientId: c.id, currency: cur, issueDate: opts.issueDate, rate: rate,
+      items: items, tomanTotal: total, requestedMinor: tomanToMinor(total, rate, cur), createdAt: Date.now() } };
+  }
+  function removeInvoiceItem(inv, sessionId) {
+    var items = inv.items.filter(function (x) { return x.sessionId !== sessionId; });
+    var total = items.reduce(function (a, x) { return a + x.amount; }, 0);
+    return Object.assign({}, inv, { items: items, tomanTotal: total, requestedMinor: tomanToMinor(total, inv.rate, inv.currency) });
+  }
+  function nextInvoiceNo(invoices) { return invoices.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0) + 1; }
+  function makePayment(opts) { // {id, invoice, date, amountMinor, rate}
+    var inv = opts.invoice, cur = inv.currency, rate = cur === 'TMN' ? 1 : opts.rate;
+    if (!(opts.amountMinor > 0)) return { error: 'مبلغ پرداخت نامعتبر است.' };
+    if (!(rate > 0) || rate % 1) return { error: 'نرخ ارز نامعتبر است.' };
+    return { payment: { id: opts.id, invoiceId: inv.id, clientId: inv.clientId, date: opts.date, currency: cur,
+      amountMinor: opts.amountMinor, rate: rate, toman: minorToToman(opts.amountMinor, rate, cur), createdAt: Date.now() } };
+  }
+  function fxDiff(p, inv) { return p.toman - minorToToman(p.amountMinor, inv.rate, inv.currency); }
+  // تسویه بر پایه‌ی مبلغ ارزی؛ اختلاف تومانی ناشی از تغییر نرخ جدا حساب می‌شود.
+  function invoiceStatus(inv, payments) {
+    var mine = payments.filter(function (p) { return p.invoiceId === inv.id; });
+    var paid = 0, received = 0, fx = 0;
+    mine.forEach(function (p) { paid += p.amountMinor; received += p.toman; fx += fxDiff(p, inv); });
+    var rem = inv.requestedMinor - paid;
+    return { payments: mine, paidMinor: paid, remainingMinor: Math.max(0, rem), overMinor: Math.max(0, -rem),
+      receivedToman: received, fxToman: fx, status: paid <= 0 ? (inv.requestedMinor > 0 ? 'issued' : 'settled') : rem > 0 ? 'partial' : 'settled' };
+  }
+  var INV_STATUS = { issued: 'صادرشده', partial: 'بخشی پرداخت‌شده', settled: 'تسویه‌شده' };
+  function clientBalances(invoices, payments) { // {clientId: {USD: minor, ...}}؛ منفی یعنی اضافه‌پرداخت
+    var out = {};
+    invoices.forEach(function (inv) {
+      var st = invoiceStatus(inv, payments), b = out[inv.clientId] || (out[inv.clientId] = {});
+      b[inv.currency] = (b[inv.currency] || 0) + inv.requestedMinor - st.paidMinor;
+    });
+    return out;
+  }
+  function uninvoiced(sessions, abs, clientId) {
+    var r = { count: 0, toman: 0 };
+    sessions.forEach(function (s) {
+      if (s.invoiceId || (clientId && s.clientId !== clientId)) return;
+      var k = chargeInfo(s, abs).kind;
+      if (k === 'held' || k === 'charged') { r.count++; r.toman += s.amount; }
+    });
+    return r;
+  }
+  function receivedSummary(payments, from, to) {
+    var r = { total: 0, count: 0, byClient: {} };
+    payments.forEach(function (p) {
+      if (p.date < from || p.date > to) return;
+      r.total += p.toman; r.count++; r.byClient[p.clientId] = (r.byClient[p.clientId] || 0) + p.toman;
+    });
+    return r;
+  }
+  function invoiceText(inv, client) {
+    var lines = ['صورت‌حساب شماره ' + faNum(inv.no) + (client && client.name ? ' — ' + client.name : ''), 'تاریخ: ' + jDateStr(inv.issueDate, true) + ' (' + gDateStr(inv.issueDate) + ')', ''];
+    inv.items.forEach(function (x) {
+      lines.push('• ' + weekdayName(x.date) + ' ' + jDateStr(x.date) + ' (' + gDateStr(x.date) + ')، ' + faNum(x.minutes) + ' دقیقه' + (x.label === 'برگزارشده' || x.label === 'پیش‌رو' ? '' : '، ' + x.label) + ': ' + money(x.amount) + ' تومان');
+    });
+    lines.push('', 'جمع: ' + money(inv.tomanTotal) + ' تومان');
+    if (inv.currency !== 'TMN') lines.push('معادل: ' + fmtCur(inv.requestedMinor, inv.currency) + ' (نرخ ' + money(inv.rate) + ' تومان)');
+    return lines.join('\n');
+  }
+
   /* ---------- پشتیبان ---------- */
   var BACKUP_STORES = ['clients', 'sessions', 'series', 'invoices', 'payments'];
   function buildBackup(st, nowMs) {
@@ -323,7 +433,17 @@
       if (!s || typeof s.id !== 'string' || !cids[s.clientId] || !/^\d{4}-\d\d-\d\d$/.test(s.date) || !/^\d\d:\d\d$/.test(s.time) ||
         !(s.minutes > 0) || !(s.amount >= 0) || !STATUS[s.status]) return { ok: false, error: 'اطلاعات یک جلسه ناقص یا نامعتبر است.' };
     }
-    return { ok: true, counts: { clients: clients.length, sessions: sessions.length }, exportedAt: o.exportedAt };
+    var iids = {}, invoices = d.invoices || [], payments = d.payments || [];
+    for (i = 0; i < invoices.length; i++) {
+      var v = invoices[i];
+      if (!v || typeof v.id !== 'string' || !cids[v.clientId] || !Array.isArray(v.items) || !(v.rate > 0) || !CUR[v.currency]) return { ok: false, error: 'اطلاعات یک صورت‌حساب ناقص است.' };
+      iids[v.id] = 1;
+    }
+    for (i = 0; i < payments.length; i++) {
+      var p = payments[i];
+      if (!p || typeof p.id !== 'string' || !iids[p.invoiceId] || !(p.amountMinor > 0) || !(p.rate > 0)) return { ok: false, error: 'اطلاعات یک پرداخت ناقص است.' };
+    }
+    return { ok: true, counts: { clients: clients.length, sessions: sessions.length, invoices: invoices.length, payments: payments.length }, exportedAt: o.exportedAt };
   }
 
   /* ---------- پیام یادآوری ---------- */
@@ -355,6 +475,10 @@
     isAbsence: isAbsence, bySortKey: bySortKey, computeAbsences: computeAbsences, chargeInfo: chargeInfo,
     quotaStatus: quotaStatus, seriesDates: seriesDates, buildSeriesSessions: buildSeriesSessions,
     repriceFuture: repriceFuture, reminderText: reminderText, isPast: isPast, incomeSummary: incomeSummary,
-    jMonthRange: jMonthRange, addJMonth: addJMonth, buildBackup: buildBackup, validateBackup: validateBackup
+    jMonthRange: jMonthRange, addJMonth: addJMonth, buildBackup: buildBackup, validateBackup: validateBackup,
+    CUR: CUR, curInfo: curInfo, tomanToMinor: tomanToMinor, minorToToman: minorToToman, fmtCur: fmtCur, parseMinor: parseMinor,
+    itemCharge: itemCharge, invoiceable: invoiceable, buildInvoice: buildInvoice, removeInvoiceItem: removeInvoiceItem,
+    nextInvoiceNo: nextInvoiceNo, makePayment: makePayment, fxDiff: fxDiff, invoiceStatus: invoiceStatus, INV_STATUS: INV_STATUS,
+    clientBalances: clientBalances, uninvoiced: uninvoiced, receivedSummary: receivedSummary, invoiceText: invoiceText
   };
 });

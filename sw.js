@@ -1,5 +1,5 @@
 /* دفتر جلسات — service worker: کار آفلاین. با هر نسخه‌ی تازه، شماره‌ی CACHE بالا می‌رود. */
-const CACHE = 'daftar-v3';
+const CACHE = 'daftar-v4';
 const ASSETS = ['./', './index.html', './logic.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
