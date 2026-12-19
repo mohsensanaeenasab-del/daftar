@@ -240,11 +240,13 @@
   }
 
   /* ---------- تکرار هفتگی ---------- */
+  // interval: ۱ = هر هفته، ۲ = دو هفته یک‌بار (نبودنش یعنی ۱)
+  function seriesStep(series) { return series && series.interval === 2 ? 14 : 7; }
   function seriesDates(series, today) {
-    var horizon = addDays(today, HORIZON_DAYS);
+    var horizon = addDays(today, HORIZON_DAYS), step = seriesStep(series);
     if (series.startDate > horizon) horizon = series.startDate;
-    var next = series.generatedUntil ? addDays(series.generatedUntil, 7) : series.startDate, out = [];
-    while (next <= horizon) { out.push(next); next = addDays(next, 7); }
+    var next = series.generatedUntil ? addDays(series.generatedUntil, step) : series.startDate, out = [];
+    while (next <= horizon) { out.push(next); next = addDays(next, step); }
     return out;
   }
   function buildSeriesSessions(series, client, settings, today, makeId) {
@@ -258,6 +260,60 @@
       }),
       generatedUntil: dates.length ? dates[dates.length - 1] : series.generatedUntil
     };
+  }
+  // جابه‌جایی یک تکرار «از این جلسه به بعد»: روز، ساعت، مدت یا فاصله‌ی تازه.
+  // جلسه‌های برنامه‌ریزی‌شده‌ی همان تکرار از fromDate به بعد به ترتیب روی تاریخ‌های تازه می‌نشینند (شناسه و صورت‌حساب می‌ماند)؛
+  // جلسه‌ی داخل صورت‌حساب مدت و مبلغش را نگه می‌دارد. اگر جلسه‌ها کم بیایند تا افق ۸ هفته ساخته می‌شوند و اگر زیاد بیایند حذف.
+  // o: {series, sessions, fromDate, date, time, minutes, interval, client, settings, today, makeId}
+  function moveSeries(o) {
+    var ser = o.series, interval = o.interval === 2 ? 2 : 1, step = 7 * interval;
+    var horizon = addDays(o.today, HORIZON_DAYS); if (o.date > horizon) horizon = o.date;
+    var fut = o.sessions.filter(function (s) { return s.seriesId === ser.id && s.status === 'scheduled' && s.date >= o.fromDate; }).sort(bySortKey);
+    var updated = [], deleted = [], last = null, k = 0;
+    fut.forEach(function (s) {
+      var d = addDays(o.date, k * step);
+      if (d > horizon && !s.invoiceId) { deleted.push(s.id); return; }
+      k++;
+      var m = s.invoiceId ? s.minutes : o.minutes;
+      var n = Object.assign({}, s, { date: d, time: o.time, minutes: m, amount: s.invoiceId ? s.amount : sessionAmount(s.rateUsed, m) });
+      if (d !== s.date || o.time !== s.time) delete n.remindedAt;
+      updated.push(n); if (!last || d > last) last = d;
+    });
+    var nser = Object.assign({}, ser, { startDate: o.date, time: o.time, minutes: o.minutes, interval: interval, active: true,
+      generatedUntil: last || addDays(o.date, -step) });
+    var b = buildSeriesSessions(nser, o.client, o.settings, o.today, o.makeId);
+    nser.generatedUntil = b.generatedUntil;
+    return { series: nser, updated: updated, deleted: deleted, created: b.sessions };
+  }
+  // ساعت و مدت معمول یک مراجع: از تکرار فعالش، وگرنه از آخرین جلسه‌اش.
+  function usualSlot(clientId, sessions, series) {
+    var act = (series || []).filter(function (x) { return x.clientId === clientId && x.active; })
+      .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); })[0];
+    if (act) return { time: act.time, minutes: act.minutes };
+    var last = null;
+    sessions.forEach(function (s) { if (s.clientId === clientId && (!last || bySortKey(s, last) > 0)) last = s; });
+    return last ? { time: last.time, minutes: last.minutes } : null;
+  }
+  // برای هر مراجع: آخرین جلسه‌ی گذشته (هر وضعیت) و نزدیک‌ترین جلسه‌ی پیش‌رو
+  function clientTimes(sessions, nowMs) {
+    var out = {};
+    sessions.forEach(function (s) {
+      var o = out[s.clientId] || (out[s.clientId] = { last: null, next: null, upcoming: 0 });
+      if (s.status === 'scheduled' && !isPast(s, nowMs)) { o.upcoming++; if (!o.next || bySortKey(s, o.next) < 0) o.next = s; }
+      else if (!o.last || bySortKey(s, o.last) > 0) o.last = s;
+    });
+    return out;
+  }
+  // مراجعین فعالی که جلسه‌ی پیش‌رو ندارند ولی سابقه‌ی جلسه دارند؛ تازه‌ترین آخرین‌جلسه اول.
+  // withinDays: فقط آن‌هایی که آخرین جلسه‌شان در این چند روز اخیر بوده (برای اعلان امروز).
+  function clientsWithoutUpcoming(clients, sessions, today, withinDays, nowMs) {
+    var ct = clientTimes(sessions, nowMs);
+    return clients.filter(function (c) {
+      var o = ct[c.id];
+      if (c.archived || !o || o.upcoming || !o.last) return false;
+      return withinDays == null || diffDays(o.last.date, today) <= withinDays;
+    }).map(function (c) { return { client: c, last: ct[c.id].last.date, days: diffDays(ct[c.id].last.date, today) }; })
+      .sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : 0; });
   }
   // پس از تغییر تعرفه: فقط جلسات برنامه‌ریزی‌شده‌ی امروز به بعد که در صورت‌حساب نیستند بازقیمت می‌شوند.
   function repriceFuture(sessions, clients, settings, today, onlyClientId) {
@@ -673,6 +729,72 @@
     return out;
   }
 
+  /* ---------- گزارش سالانه‌ی شمسی ---------- */
+  function jYearRange(jy) { return [fromJalali(jy, 1, 1), fromJalali(jy, 12, jMonthLength(jy, 12))]; }
+  function yearSummary(sessions, payments, jy, nowMs) {
+    var KEYS = ['earned', 'held', 'minutes', 'chargedAbs', 'freeAbs', 'received'];
+    var months = [], total = {}, byClient = {};
+    KEYS.forEach(function (k) { total[k] = 0; });
+    function slot(cid) { return byClient[cid] || (byClient[cid] = { earned: 0, held: 0, minutes: 0, received: 0 }); }
+    for (var m = 1; m <= 12; m++) {
+      var r = jMonthRange(jy, m), inc = incomeSummary(sessions, r[0], r[1], nowMs), rec = receivedSummary(payments, r[0], r[1]);
+      var row = { jm: m, from: r[0], to: r[1], earned: inc.earned, held: inc.held, minutes: inc.minutes, chargedAbs: inc.chargedAbs, freeAbs: inc.freeAbs, received: rec.total };
+      months.push(row);
+      KEYS.forEach(function (k) { total[k] += row[k]; });
+      Object.keys(inc.byClient).forEach(function (cid) { var b = slot(cid), v = inc.byClient[cid]; b.earned += v.earned; b.held += v.held; b.minutes += v.minutes; });
+      Object.keys(rec.byClient).forEach(function (cid) { slot(cid).received += rec.byClient[cid]; });
+    }
+    return { jy: jy, from: jYearRange(jy)[0], to: jYearRange(jy)[1], months: months, total: total, byClient: byClient };
+  }
+
+  /* ---------- خروجی CSV برای Excel ---------- */
+  // BOM اول فایل لازم است تا Excel فارسی را درست نشان دهد. اعداد با رقم لاتین تا قابل محاسبه باشند.
+  function csvCell(v) { var s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  function toCsv(rows) { return '\ufeff' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n'; }
+  function jSlash(date) { var j = toJalali(date); return j.jy + '/' + pad(j.jm) + '/' + pad(j.jd); }
+  function minorPlain(minor, cur) { return curInfo(cur).minor === 1 ? String(minor) : (minor < 0 ? '-' : '') + Math.floor(Math.abs(minor) / 100) + '.' + pad(Math.abs(minor) % 100); }
+  function byId(list) { var m = {}; (list || []).forEach(function (x) { m[x.id] = x; }); return m; }
+  function sessionsCsv(sessions, clients, invoices, from, to, nowMs) {
+    var abs = computeAbsences(sessions), cm = byId(clients), im = byId(invoices);
+    var FIN = { held: 'درآمد', free: 'غیبت رایگان', charged: 'غیبت پولی', forgiven: 'بخشیده‌شده' };
+    var rows = [['تاریخ شمسی', 'تاریخ میلادی', 'روز', 'ساعت (تهران)', 'مراجع', 'مدت (دقیقه)', 'وضعیت', 'وضعیت مالی', 'مبلغ حساب‌شده (تومان)', 'تعرفه‌ی ۶۰ دقیقه (تومان)', 'شماره‌ی صورت‌حساب']];
+    sessions.filter(function (s) { return s.date >= from && s.date <= to; }).sort(bySortKey).forEach(function (s) {
+      var ci = chargeInfo(s, abs), sch = s.status === 'scheduled', inv = s.invoiceId ? im[s.invoiceId] : null;
+      rows.push([jSlash(s.date), s.date, weekdayName(s.date), s.time, (cm[s.clientId] || {}).name || '', s.minutes, STATUS[s.status],
+        sch ? (isPast(s, nowMs) ? 'بی‌وضعیت' : 'پیش‌رو') : FIN[ci.kind], sch ? '' : ci.charge, s.rateUsed, inv ? inv.no : '']);
+    });
+    return toCsv(rows);
+  }
+  function paymentsCsv(payments, clients, invoices, from, to) {
+    var cm = byId(clients), im = byId(invoices);
+    var rows = [['تاریخ شمسی', 'تاریخ میلادی', 'مراجع', 'نوع', 'مبلغ', 'ارز', 'نرخ (تومان)', 'معادل تومان', 'صورت‌حساب‌ها', 'به بستانکاری']];
+    payments.filter(function (p) { return p.date >= from && p.date <= to; }).slice().sort(byPayDate).forEach(function (p) {
+      var rf = isRefund(p), inv = allocsOf(p).filter(function (a) { return a.invoiceId && im[a.invoiceId]; }).map(function (a) { return im[a.invoiceId].no; });
+      rows.push([jSlash(p.date), p.date, (cm[p.clientId] || {}).name || '', rf ? 'بازگشت اعتبار' : 'دریافت', minorPlain(rf ? -p.amountMinor : p.amountMinor, p.currency),
+        curInfo(p.currency).name, p.currency === 'TMN' ? '' : p.rate, rf ? -p.toman : p.toman, inv.join(' و '), rf ? '' : minorPlain(unallocated(p), p.currency)]);
+    });
+    return toCsv(rows);
+  }
+
+  /* ---------- داده‌ی تصویر صورت‌حساب ---------- */
+  function invoiceModel(inv, client, payments, issuer) {
+    var isT = inv.currency === 'TMN', rows = inv.items.map(function (x) {
+      return { date: weekdayName(x.date) + ' ' + jDateStr(x.date, true), gdate: gDateStr(x.date), desc: faNum(x.minutes) + ' دقیقه' + (x.label === 'برگزارشده' || x.label === 'پیش‌رو' ? '' : '، ' + x.label), amount: money(x.amount) };
+    });
+    var totals = [{ label: 'جمع', value: money(inv.tomanTotal) + ' تومان', strong: isT }];
+    if (!isT) totals.push({ label: 'معادل (نرخ ' + money(inv.rate) + ' تومان)', value: fmtCur(inv.requestedMinor, inv.currency), strong: true });
+    var st = payments ? invoiceStatus(inv, payments) : null, credit = payments ? creditOf(payments, inv.clientId, inv.currency) : 0;
+    if (st && st.paidMinor) {
+      var fc = st.parts.filter(function (x) { return paidFromCredit(x.payment, inv); }).length;
+      totals.push({ label: 'پرداخت‌شده' + (!fc ? '' : fc === st.parts.length ? ' از پیش‌پرداخت' : ' (با پیش‌پرداخت)'), value: fmtCur(st.paidMinor, inv.currency) });
+      totals.push(st.remainingMinor ? { label: 'مانده‌ی قابل پرداخت', value: fmtCur(st.remainingMinor, inv.currency), strong: true, accent: true } : { label: 'وضعیت', value: 'تسویه‌شده ✓', ok: true });
+    }
+    if (credit > 0) totals.push({ label: 'اعتبار باقی‌مانده‌ی شما', value: fmtCur(credit, inv.currency), ok: true });
+    return { title: 'صورت‌حساب شماره ' + faNum(inv.no), issuer: issuer || '', client: client && client.name || '',
+      date: jDateStr(inv.issueDate, true) + '  (' + gDateStr(inv.issueDate) + ')', rows: rows, totals: totals,
+      status: st ? st.status : 'issued' };
+  }
+
   /* ---------- پیام یادآوری ---------- */
   var OLD_TEMPLATE_V1 = 'سلام، وقت بخیر\nیادآوری جلسه: {روز} {تاریخ}، ساعت {ساعت} به وقت شما.\nلینک جلسه: {لینک}';
   var DEFAULT_TEMPLATE = 'سلام، وقت بخیر\nیادآوری جلسه: {روز} {تاریخ} ({تاریخ_میلادی})، ساعت {ساعت} به وقت شما.\nلینک جلسه: {لینک}';
@@ -710,6 +832,8 @@
     isRefund: isRefund, allocsOf: allocsOf, paidFromCredit: paidFromCredit, unallocated: unallocated, creditOf: creditOf, allocateCredit: allocateCredit, applyCredit: applyCredit,
     distributePayment: distributePayment, makeRefund: makeRefund, releaseTarget: releaseTarget, trimInvoice: trimInvoice, migratePayments: migratePayments, receivedSummary: receivedSummary, invoiceText: invoiceText,
     normFa: normFa, matchClient: matchClient, rankClients: rankClients, toMinutes: toMinutes, findClashes: findClashes,
-    layoutDay: layoutDay, timelineBounds: timelineBounds, dailyBreakdown: dailyBreakdown
+    layoutDay: layoutDay, timelineBounds: timelineBounds, dailyBreakdown: dailyBreakdown,
+    seriesStep: seriesStep, moveSeries: moveSeries, usualSlot: usualSlot, clientTimes: clientTimes, clientsWithoutUpcoming: clientsWithoutUpcoming,
+    jYearRange: jYearRange, yearSummary: yearSummary, toCsv: toCsv, sessionsCsv: sessionsCsv, paymentsCsv: paymentsCsv, invoiceModel: invoiceModel
   };
 });

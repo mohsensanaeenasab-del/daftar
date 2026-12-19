@@ -133,6 +133,25 @@ input[type=checkbox]{width:auto;margin-top:6px}textarea{line-height:1.8}
 .cr{color:var(--ok);font-weight:700}.sub{margin:14px 0 2px;font-size:14px;color:var(--muted)}
 .prow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line);cursor:pointer}.prow:last-child{border-bottom:0}
 .prow .dot{width:9px;height:9px;border-radius:50%;background:var(--dc);flex:none}.prow .pn{flex:1;min-width:0;font-size:14.5px}.prow small{color:var(--muted)}
+/* ۲.۳ */
+.navrow{display:flex;gap:6px;align-items:stretch;margin-bottom:8px}.navrow .btn{flex:1;padding:7px 4px}
+.navrow .btn.cur{background:color-mix(in srgb,var(--accent) 18%,var(--card));color:var(--accent)}
+.vt{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none;background:var(--card)}
+.vt button{border:0;background:none;color:var(--muted);width:44px;display:flex;align-items:center;justify-content:center;padding:0}
+.vt button.on{background:var(--accent);color:var(--accent-ink)}.vt svg{width:20px;height:20px}
+.toggle.t5 .seg{padding:7px 2px;font-size:13.5px}
+#toast.act{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:6px 8px 6px 18px}
+#toast span{white-space:nowrap}#toast button{font:inherit;font-size:14px;border:0;border-radius:99px;padding:4px 14px;background:#fff;color:#1d2b33;font-weight:800}
+.tp{display:flex;gap:6px;align-items:center;direction:ltr}.tp select{flex:1;padding:10px 6px;text-align:center;text-align-last:center}.tp b{font-size:20px;color:var(--muted)}
+.chip.warn{background:var(--warn-bg);color:var(--warn)}
+.cl-tools{display:flex;gap:6px;margin-bottom:8px}.cl-tools input{flex:1}
+.sortbar{display:flex;gap:6px;margin:0 0 10px;align-items:center;font-size:13px;color:var(--muted)}
+.sortbar .chipbtn.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.nu{margin:2px 0 10px}.nu a{color:inherit;font-weight:700;text-decoration:none;border-bottom:1px dashed currentColor}
+.due-row .r2{font-size:13.5px}.due-row .btn{flex:none;min-height:40px;padding:6px 14px}
+.yr th,.yr td{padding:6px 4px;text-align:start;font-size:13.5px;border-bottom:1px dashed var(--line);white-space:nowrap}
+.yr{width:100%;border-collapse:collapse}.yr td.n,.yr th.n{text-align:end}.yr tr.z td{color:var(--muted)}.yr tfoot td{font-weight:800;border-bottom:0}
+.imgprev{width:100%;border-radius:12px;border:1px solid var(--line);display:block;margin:6px 0 10px}
 </style>
 </head>
 <body>
@@ -246,7 +265,29 @@ function needsStatus(s) { return s.status === 'scheduled' && L.isPast(s); }
 
 /* ===== رابط مشترک ===== */
 var toastT;
-function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 2400); }
+function toast(msg) { var t = $('#toast'); t.classList.remove('act'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, 2400); }
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+// پیام با دکمه‌ی «برگرداندن» (۶ ثانیه)
+function toastUndo(msg, fn) {
+  var t = $('#toast'), sp = document.createElement('span'), b = document.createElement('button');
+  sp.textContent = msg; b.type = 'button'; b.textContent = 'برگرداندن';
+  b.onclick = function (e) { e.stopPropagation(); clearTimeout(toastT); t.classList.remove('show', 'act'); fn(); };
+  t.innerHTML = ''; t.appendChild(sp); t.appendChild(b); t.classList.add('show', 'act');
+  clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show', 'act'); }, 6000);
+}
+// before: رکوردها به شکل پیش از تغییر (برای نوشتن دوباره)؛ created: شناسه‌ی رکوردهای تازه (برای حذف)
+function withUndo(msg, before, created, after) {
+  toastUndo(msg, function () {
+    commit(before, created).then(function () {
+      Object.keys(before || {}).forEach(function (st) {
+        before[st].forEach(function (o) { var x = find(S[st], o.id); if (x) { Object.keys(x).forEach(function (k) { delete x[k]; }); Object.assign(x, o); } else S[st].push(o); });
+      });
+      Object.keys(created || {}).forEach(function (st) { var ids = created[st]; S[st] = S[st].filter(function (x) { return ids.indexOf(x.id) < 0; }); });
+      render(); if (after) after(); else if (sheetOpen) closeSheet();
+      toast('برگردانده شد');
+    });
+  });
+}
 var sheetOpen = false;
 function openSheet(html) {
   $('#sheet').innerHTML = html; $('#overlay').hidden = false; $('#sheet').scrollTop = 0;
@@ -366,11 +407,17 @@ function updateNow() {
   });
 }
 setInterval(function () { if (!document.hidden) updateNow(); }, 60000);
-function modeToggle(key) {
+var IC_TL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 9h16M9 9v11"/><rect x="11" y="11" width="7" height="4" rx="1" fill="currentColor" stroke="none"/></svg>';
+var IC_LIST = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>';
+// یک ردیف: قبلی / امروز / بعدی + انتخاب زمان‌بندی یا فهرست
+function navRow(key, act, steps, labels, atCurrent) {
   var v = S.settings[key] || 'timeline';
-  return '<div class="toggle">' + [['timeline', 'زمان‌بندی'], ['list', 'فهرست']].map(function (x) {
-    return '<button class="seg' + (v === x[0] ? ' on' : '') + '" data-act="view-mode" data-k="' + key + '" data-v="' + x[0] + '">' + x[1] + '</button>';
-  }).join('') + '</div>';
+  return '<div class="navrow"><button class="btn ghost sm" data-act="' + act + '" data-d="' + steps[0] + '">' + labels[0] + '</button>' +
+    '<button class="btn ghost sm' + (atCurrent ? ' cur' : '') + '" data-act="' + act + '" data-d="0">' + labels[1] + '</button>' +
+    '<button class="btn ghost sm" data-act="' + act + '" data-d="' + steps[1] + '">' + labels[2] + '</button>' +
+    '<div class="vt" role="group" aria-label="نوع نمایش">' + [['timeline', IC_TL, 'زمان‌بندی'], ['list', IC_LIST, 'فهرست']].map(function (x) {
+      return '<button class="' + (v === x[0] ? 'on' : '') + '" data-act="view-mode" data-k="' + key + '" data-v="' + x[0] + '" aria-label="' + x[2] + '" title="' + x[2] + '">' + x[1] + '</button>';
+    }).join('') + '</div></div>';
 }
 function tlDayHtml(d) {
   var b = tlBounds([d]), list = daySessions(d);
@@ -398,12 +445,19 @@ function pendingHtml() {
   }).join('') + '</section>';
   return h + pend.map(function (s) { return '<div class="day d' + L.weekday(s.date) + '"><div class="small muted">' + L.weekdayName(s.date) + ' ' + L.jDateStr(s.date) + '</div>' + sessionCard(s, true) + '</div>'; }).join('');
 }
+function noUpcomingHtml() {
+  if (S.settings.nuHiddenOn === today()) return '';
+  var list = L.clientsWithoutUpcoming(S.clients, S.sessions, today(), 60);
+  if (!list.length) return '';
+  return '<div class="banner nu"><span>ℹ ' + (list.length === 1 ? 'یک مراجع فعال جلسه‌ی آینده ندارد' : fa(list.length) + ' مراجع فعال جلسه‌ی آینده ندارند') + ': ' +
+    list.slice(0, 6).map(function (x) { return '<a href="#" data-act="client" data-id="' + x.client.id + '">' + esc(x.client.name) + '</a>'; }).join('، ') + (list.length > 6 ? ' و …' : '') +
+    '</span><button class="btn xs ghost" data-act="nu-hide" aria-label="پنهان تا فردا">✕</button></div>';
+}
 function viewToday() {
   var t = today(), d = S.day || t, h = backupBanner();
   if (!S.clients.length) h += '<div class="empty">برای شروع، اول یک مراجع اضافه کن.<br><br><button class="btn" data-act="new-client">افزودن مراجع</button></div>';
-  h += modeToggle('todayMode') +
-    '<div class="weeknav"><button class="btn ghost sm" data-act="day" data-d="-1">روز قبل</button><button class="btn ghost sm" data-act="day" data-d="0">امروز</button><button class="btn ghost sm" data-act="day" data-d="1">روز بعد</button></div>';
-  if (d === t) h += pendingHtml();
+  h += navRow('todayMode', 'day', [-1, 1], ['روز قبل', 'امروز', 'روز بعد'], d === t);
+  if (d === t) h += pendingHtml() + noUpcomingHtml();
   if ((S.settings.todayMode || 'timeline') === 'timeline') h += tlDayHtml(d);
   else h += dayBlock(d, false) + dayBlock(L.addDays(d, 1), true);
   return { title: d === t ? 'امروز' : L.weekdayName(d) + (d === L.addDays(t, 1) ? ' (فردا)' : d === L.addDays(t, -1) ? ' (دیروز)' : ''), sub: L.weekdayName(d) + ' ' + L.jDateStr(d, true) + '، ' + L.gDateStr(d), html: h };
@@ -411,7 +465,7 @@ function viewToday() {
 function viewWeek() {
   var t = today(), ws = S.week || L.weekStart(t), we = L.addDays(ws, 6), flagged = 0, days = [];
   for (var i = 0; i < 7; i++) days.push(L.addDays(ws, i));
-  var h = modeToggle('weekMode') + '<div class="weeknav"><button class="btn ghost sm" data-act="week" data-d="-7">هفته‌ی قبل</button><button class="btn ghost sm" data-act="week" data-d="0">این هفته</button><button class="btn ghost sm" data-act="week" data-d="7">هفته‌ی بعد</button></div>';
+  var h = navRow('weekMode', 'week', [-7, 7], ['هفته‌ی قبل', 'این هفته', 'هفته‌ی بعد'], ws === L.weekStart(t));
   days.forEach(function (d) { daySessions(d).forEach(function (s) { var c = client(s.clientId); if (c && L.dstShift(s, c.tz)) flagged++; }); });
   if (flagged) h += '<div class="banner">⚠ این هفته ساعت محلی ' + fa(flagged) + ' جلسه به‌خاطر تغییر ساعت تابستانی/زمستانی جابه‌جا شده است.</div>';
   var body = '';
@@ -452,12 +506,45 @@ function incomeRange() {
   return { from: r[0], to: r[1], label: L.J_MONTHS[m.jm - 1] + ' ' + fa(m.jy) };
 }
 function incToggle() {
-  return '<div class="toggle">' + [['day', 'روزانه'], ['week', 'هفتگی'], ['month', 'ماهانه'], ['due', 'طلب‌ها']].map(function (x) {
+  return '<div class="toggle t5">' + [['day', 'روزانه'], ['week', 'هفتگی'], ['month', 'ماهانه'], ['year', 'سالانه'], ['due', 'طلب‌ها']].map(function (x) {
     return '<button class="seg' + (S.incMode === x[0] ? ' on' : '') + '" data-act="inc-mode" data-v="' + x[0] + '">' + x[1] + '</button>';
   }).join('') + '</div>';
 }
+function viewYear() {
+  var t = today(), cy = L.toJalali(t), jy = S.incYear || cy.jy, y = L.yearSummary(S.sessions, S.payments, jy), T = y.total;
+  var h = incToggle() + '<div class="weeknav"><button class="btn ghost sm" data-act="inc-nav" data-d="-1">سال قبل</button><button class="btn ghost sm" data-act="inc-nav" data-d="0">امسال</button><button class="btn ghost sm" data-act="inc-nav" data-d="1">سال بعد</button></div>' +
+    '<div class="tiles" style="margin-top:10px"><div class="tile big"><small>درآمد کسب‌شده در سال ' + fa(jy) + ' (تومانِ تعرفه)</small><b>' + money(T.earned) + '</b> <em>تومان</em><small>' + L.numWords(T.earned) + ' تومان</small></div>' +
+    '<div class="tile big"><small>درآمد دریافتی (تومانِ نرخ روز دریافت)</small>' + (T.received || S.payments.some(function (p) { return p.date >= y.from && p.date <= y.to; }) ? '<b>' + money(T.received) + '</b> <em>تومان</em>' : '<b class="muted" style="font-size:17px">دریافتی ثبت نشده</b>') + '</div>' +
+    '<div class="tile"><small>جلسه‌ی برگزارشده</small><b>' + fa(T.held) + '</b><em>، حدود ' + fa(Math.round(T.minutes / 60)) + ' ساعت</em></div>' +
+    '<div class="tile"><small>لغو دیرهنگام و غیبت</small><b>' + fa(T.chargedAbs + T.freeAbs) + '</b><em>، پولی ' + fa(T.chargedAbs) + '، رایگان ' + fa(T.freeAbs) + '</em></div></div>';
+  h += '<h2 class="sec">ماه‌به‌ماه</h2><section class="card" style="padding:4px 12px"><table class="yr"><thead><tr><th>ماه</th><th class="n">جلسه</th><th class="n">کسب‌شده</th><th class="n">دریافتی</th></tr></thead><tbody>' +
+    y.months.map(function (m) {
+      var z = !m.earned && !m.received && !m.held, cur = jy === cy.jy && m.jm === cy.jm;
+      return '<tr class="' + (z ? 'z' : '') + '" data-act="inc-month" data-y="' + jy + '" data-m="' + m.jm + '" style="cursor:pointer"><td>' + (cur ? '<b>' + L.J_MONTHS[m.jm - 1] + '</b>' : L.J_MONTHS[m.jm - 1]) + '</td><td class="n">' + (m.held ? fa(m.held) : '—') + '</td><td class="n">' + (m.earned ? money(m.earned) : '—') + '</td><td class="n">' + (m.received ? money(m.received) : '—') + '</td></tr>';
+    }).join('') + '</tbody><tfoot><tr><td>جمع</td><td class="n">' + fa(T.held) + '</td><td class="n">' + money(T.earned) + '</td><td class="n">' + money(T.received) + '</td></tr></tfoot></table></section>';
+  var rows = Object.keys(y.byClient).map(function (id) { return { id: id, v: y.byClient[id] }; }).filter(function (x) { return x.v.earned || x.v.received || x.v.held; }).sort(function (a, b) { return b.v.earned - a.v.earned; });
+  h += '<h2 class="sec">به تفکیک مراجع</h2>' + (rows.length ? rows.map(function (x) {
+    var c = client(x.id) || { name: '(حذف‌شده)' };
+    return '<div class="card crow" data-act="client" data-id="' + x.id + '"><div><b>' + esc(c.name) + '</b><div class="r2">' + fa(x.v.held) + ' جلسه' + (x.v.received ? '، دریافتی ' + money(x.v.received) + ' تومان' : '') + '</div></div><span class="amt">' + money(x.v.earned) + '</span></div>';
+  }).join('') : '<p class="muted small">در این سال جلسه‌ی برگزارشده‌ای نیست.</p>');
+  h += '<h2 class="sec">خروجی Excel</h2><section class="card pad"><p class="muted small">فایل CSV که Excel و Google Sheets باز می‌کنند؛ هر جلسه یا هر دریافت یک ردیف، با تاریخ شمسی و میلادی و اعدادی که می‌شود جمعشان زد.</p>' +
+    '<div class="acts"><button class="btn" data-act="csv" data-k="sessions">جلسه‌های سال ' + fa(jy) + '</button><button class="btn ghost" data-act="csv" data-k="payments">دریافت‌های سال ' + fa(jy) + '</button></div></section>';
+  return { title: 'گزارش سالانه', sub: 'سال ' + fa(jy) + '، ' + L.jDateStr(y.from) + ' تا ' + L.jDateStr(y.to, true), html: h };
+}
+function downloadBlob(blob, name) {
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+function exportCsv(kind) {
+  var jy = S.incYear || L.toJalali(today()).jy, r = L.jYearRange(jy);
+  var txt = kind === 'sessions' ? L.sessionsCsv(S.sessions, S.clients, S.invoices, r[0], r[1]) : L.paymentsCsv(S.payments, S.clients, S.invoices, r[0], r[1]);
+  var name = (kind === 'sessions' ? 'daftar-sessions-' : 'daftar-payments-') + jy + '.csv';
+  downloadBlob(new Blob([txt], { type: 'text/csv;charset=utf-8' }), name);
+  toast('فایل ' + name + ' در پوشه‌ی Download ذخیره شد');
+}
 function viewIncome() {
   if (S.incMode === 'due') return viewDue();
+  if (S.incMode === 'year') return viewYear();
   var r = incomeRange(), inc = L.incomeSummary(S.sessions, r.from, r.to), mode = S.incMode;
   var rec = L.receivedSummary(S.payments, r.from, r.to), bal = accounts();
   var nav = { day: ['روز قبل', 'امروز', 'روز بعد'], week: ['هفته‌ی قبل', 'این هفته', 'هفته‌ی بعد'], month: ['ماه قبل', 'این ماه', 'ماه بعد'] }[mode];
@@ -465,7 +552,7 @@ function viewIncome() {
     '<div class="weeknav"><button class="btn ghost sm" data-act="inc-nav" data-d="-1">' + nav[0] + '</button><button class="btn ghost sm" data-act="inc-nav" data-d="0">' + nav[1] + '</button><button class="btn ghost sm" data-act="inc-nav" data-d="1">' + nav[2] + '</button></div>' +
     '<div class="tiles" style="margin-top:10px">' +
     '<div class="tile big"><small>درآمد کسب‌شده (تومانِ تعرفه)</small><b>' + money(inc.earned) + '</b> <em>تومان</em><small>' + L.numWords(inc.earned) + ' تومان</small></div>' +
-    '<div class="tile big"><small>درآمد دریافتی (تومانِ نرخ روز دریافت)</small><b>' + money(rec.total) + '</b> <em>تومان، ' + fa(rec.count) + ' دریافت' + (rec.refunds ? '، ' + fa(rec.refunds) + ' بازگشت اعتبار' : '') + '</em><small>پیش‌پرداخت در روز واریز حساب می‌شود.</small></div>' +
+    '<div class="tile big"><small>درآمد دریافتی (تومانِ نرخ روز دریافت)</small>' + (rec.count || rec.refunds ? '<b>' + money(rec.total) + '</b> <em>تومان، ' + fa(rec.count) + ' دریافت' + (rec.refunds ? '، ' + fa(rec.refunds) + ' بازگشت اعتبار' : '') + '</em>' : '<b class="muted" style="font-size:17px">دریافتی ثبت نشده</b>') + '<small>پیش‌پرداخت در روز واریز حساب می‌شود.</small></div>' +
     '<div class="tile"><small>جلسه‌ی برگزارشده</small><b>' + fa(inc.held) + '</b> <em>، ' + fa(inc.minutes) + ' دقیقه</em></div>' +
     '<div class="tile"><small>لغو/غیبت پولی</small><b>' + fa(inc.chargedAbs) + '</b> <em>، رایگان: ' + fa(inc.freeAbs) + '</em></div>' +
     '<div class="tile"><small>گذشته و بی‌وضعیت</small><b>' + fa(inc.pending) + '</b> <em>، ' + money(inc.pendingAmount) + '</em></div>' +
@@ -477,7 +564,7 @@ function viewIncome() {
       var zero = !x.earned && !x.received;
       return '<div class="dline d' + L.weekday(x.date) + (zero ? ' zero' : '') + '" data-act="inc-day" data-d="' + x.date + '"><span class="dn"><i class="dot"></i><span>' + L.weekdayName(x.date) + ' ' + L.jDateStr(x.date) + (x.date === t ? ' (امروز)' : '') +
         '<br><small class="muted">' + (!x.sessions ? 'بدون جلسه' : x.held ? fa(x.held) + ' برگزارشده از ' + fa(x.sessions) + ' جلسه، ' + fa(x.minutes) + ' دقیقه' : fa(x.sessions) + ' جلسه') + (x.payments ? '، ' + fa(x.payments) + ' پرداخت' : '') + '</small></span></span>' +
-        '<span class="dv"><b>' + money(x.earned) + '</b>' + (x.received ? '<small>دریافتی ' + money(x.received) + '</small>' : '') + '</span></div>';
+        '<span class="dv"><b>' + (x.earned ? money(x.earned) : '—') + '</b>' + (x.received ? '<small>دریافتی ' + money(x.received) + '</small>' : '') + '</span></div>';
     }).join('') : '<p class="muted small">در این ماه جلسه یا پرداختی نیست.</p>') + '</section>';
   }
   Object.keys(rec.byClient).forEach(function (id) { if (!inc.byClient[id]) inc.byClient[id] = { held: 0, minutes: 0, earned: 0, chargedAbs: 0, freeAbs: 0, pending: 0 }; });
@@ -494,19 +581,43 @@ function viewIncome() {
   }).join('') : '<p class="muted small">در این بازه جلسه‌ی برگزارشده‌ای نیست.</p>';
   return { title: 'درآمد', sub: r.label, html: h };
 }
+var CL_SORT = [['next', 'جلسه‌ی بعدی'], ['name', 'نام'], ['due', 'مانده']];
 function viewClients() {
   var act = S.clients.filter(function (c) { return !c.archived; }), arch = S.clients.filter(function (c) { return c.archived; });
-  var m = L.toJalali(today()), mr = L.jMonthRange(m.jy, m.jm), mi = L.incomeSummary(S.sessions, mr[0], mr[1]), acc = accounts();
+  var t = today(), m = L.toJalali(t), mr = L.jMonthRange(m.jy, m.jm), mi = L.incomeSummary(S.sessions, mr[0], mr[1]), acc = accounts(), ct = L.clientTimes(S.sessions);
+  var sort = S.clientSort || 'next', dueT = {};
+  S.invoices.forEach(function (i) { var r = L.invoiceStatus(i, S.payments).remainingMinor; if (r) dueT[i.clientId] = (dueT[i.clientId] || 0) + L.minorToToman(r, i.rate, i.currency); });
+  function cmpName(a, b) { return String(a.name).localeCompare(String(b.name), 'fa'); }
+  function nextKey(c) { var o = ct[c.id]; return o && o.next ? o.next.date + 'T' + o.next.time : '~'; }
+  var cmp = sort === 'name' ? cmpName : sort === 'due' ? function (a, b) { return (dueT[b.id] || 0) - (dueT[a.id] || 0) || cmpName(a, b); }
+    : function (a, b) { var x = nextKey(a), y = nextKey(b); return x < y ? -1 : x > y ? 1 : cmpName(a, b); };
   function row(c) {
-    var q = L.quotaStatus(c.id, S.sessions), e = mi.byClient[c.id], bt = balanceText(acc[c.id]);
-    return '<article class="card client" data-act="client" data-id="' + c.id + '"><div class="r1"><b class="nm">' + esc(c.name) + '</b><span class="chip s-scheduled">' + curName(c.currency) + '</span></div>' +
+    var q = L.quotaStatus(c.id, S.sessions), e = mi.byClient[c.id], bt = balanceText(acc[c.id]), o = ct[c.id] || {};
+    var when = o.next ? 'جلسه‌ی بعدی: <b>' + L.weekdayName(o.next.date) + ' ' + L.jDateStr(o.next.date) + '، ' + fa(o.next.time) + '</b>'
+      : o.last ? 'آخرین جلسه: ' + L.jDateStr(o.last.date, true) + ' (' + fa(L.diffDays(o.last.date, t)) + ' روز پیش)' : '';
+    var warn = c.archived ? '' : !o.next ? '<span class="chip warn">' + (o.last ? 'بدون جلسه‌ی آینده' : 'هنوز جلسه ندارد') + '</span>' : '';
+    return '<article class="card client" data-act="client" data-id="' + c.id + '"><div class="r1"><b class="nm">' + esc(c.name) + '</b>' + warn + '<span class="chip s-scheduled">' + curName(c.currency) + '</span></div>' +
+      (when ? '<div class="r2">' + when + '</div>' : '') +
       '<div class="r2">' + esc(tzLabel(c.tz)) + (c.platform ? '، ' + esc(c.platform) : '') + '، غیبت رایگان: ' + fa(q.used) + ' از ۳' + (q.charged ? '، پولی: ' + fa(q.charged) : '') + '</div>' +
-      '<div class="r2">این ماه: <b>' + money(e ? e.earned : 0) + ' تومان</b>، ' + fa(e ? e.held : 0) + ' جلسه</div>' + (bt ? '<div class="r2">' + bt + '</div>' : '') + '</article>';
+      '<div class="r2">این ماه: <b>' + money(e ? e.earned : 0) + ' تومان</b>، ' + fa(e ? e.held : 0) + ' جلسه' + (bt ? '، ' + bt : '') + '</div></article>';
   }
-  var h = '<button class="btn block" data-act="new-client">+ مراجع جدید</button>' + act.map(row).join('');
+  var h = '<button class="btn block" data-act="new-client">+ مراجع جدید</button>';
+  if (S.clients.length > 1) h += '<div class="cl-tools"><input type="search" id="clq" placeholder="جستجوی نام یا کد…" autocomplete="off" value="' + esc(S.clientQ || '') + '"></div>' +
+    '<div class="sortbar"><span>ترتیب:</span>' + CL_SORT.map(function (x) { return '<button class="chipbtn' + (sort === x[0] ? ' on' : '') + '" data-act="cl-sort" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  h += act.slice().sort(cmp).map(row).join('');
   if (!S.clients.length) h += '<p class="muted center">هنوز مراجعی ثبت نشده.</p>';
-  if (arch.length) h += '<h2 class="sec">بایگانی</h2>' + arch.map(row).join('');
+  h += '<p class="muted small center" id="cl-none" hidden>مراجعی با این نام پیدا نشد.</p>';
+  if (arch.length) h += '<h2 class="sec" id="arch-h">بایگانی</h2>' + arch.slice().sort(cmpName).map(row).join('');
   return { title: 'مراجعین', sub: fa(act.length) + ' مراجع فعال', html: h };
+}
+function filterClients() {
+  var q = S.clientQ || '', shown = 0, archShown = 0;
+  document.querySelectorAll('#main article.client').forEach(function (el) {
+    var c = client(el.dataset.id), ok = !q || (c && L.matchClient(c.name, q));
+    el.hidden = !ok; if (ok) { shown++; if (c && c.archived) archShown++; }
+  });
+  var n = $('#cl-none'); if (n) n.hidden = shown > 0;
+  var ah = $('#arch-h'); if (ah) ah.hidden = !archShown;
 }
 function canShareFiles() {
   try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['{}'], 't.json', { type: 'application/json' })] })); } catch (e) { return false; }
@@ -516,11 +627,14 @@ function viewSettings() {
   var h = '<section class="card pad"><h3>تعرفه</h3><label class="fld"><span>تعرفه‌ی پیش‌فرض (تومان برای ۶۰ دقیقه)</span><input id="set-rate" class="money-in" inputmode="numeric" value="' + money(st.defaultRate) + '"><small class="words">' + L.numWords(st.defaultRate) + ' تومان</small></label>' +
     '<p class="muted small">تغییر تعرفه فقط مبلغ جلسه‌های برنامه‌ریزی‌شده‌ی امروز به بعد را عوض می‌کند. جلسه‌های گذشته و مراجعِ دارای تعرفه‌ی اختصاصی دست نمی‌خورند.</p>' +
     '<button class="btn" data-act="save-rate">ذخیره‌ی تعرفه</button></section>' +
+    '<section class="card pad"><h3>صورت‌حساب</h3><label class="fld"><span>نام تو روی تصویر صورت‌حساب (اختیاری)</span><input id="set-issuer" maxlength="60" value="' + esc(st.issuer || '') + '" placeholder="مثلاً: دکتر …، روان‌درمانگر"></label>' +
+    '<button class="btn" data-act="save-issuer">ذخیره‌ی نام</button></section>' +
     '<section class="card pad"><h3>پشتیبان‌گیری</h3><p class="small">' + (last ? 'آخرین پشتیبان: ' + L.jDateStr(L.localView(last, L.TEHRAN).date, true) : '⚠ هنوز پشتیبان نگرفته‌ای.') + '</p>' +
     '<p class="muted small">فایل پشتیبان همه‌ی مراجعین و جلسه‌ها را دارد (رمز قفل را ندارد). آن را جای امنی نگه دار، مثلاً در پیام‌های ذخیره‌شده‌ی تلگرام یا Google Drive.</p>' +
     '<div class="acts"><button class="btn" data-act="export">دریافت فایل پشتیبان</button>' + (canShareFiles() ? '<button class="btn ghost" data-act="export-share">ارسال فایل…</button>' : '') +
-    '<button class="btn ghost" data-act="restore">بازیابی از فایل</button></div></section>' +
-    '<section class="card pad"><h3>مرخصی و تعطیلی</h3><p class="muted small">همه‌ی جلسه‌های برنامه‌ریزی‌شده در یک بازه‌ی تاریخ یکجا حذف می‌شوند. تکرارهای هفتگی بعد از بازه ادامه پیدا می‌کنند.</p><button class="btn ghost" data-act="vacation">ثبت مرخصی</button></section>' +
+    '<button class="btn ghost" data-act="restore">بازیابی از فایل</button></div>' +
+    '<p class="muted small" style="margin-top:10px">برای حسابداری یا اظهارنامه، خروجی Excel جلسه‌ها و دریافت‌های هر سال در «مالی ← سالانه» است.</p><button class="btn ghost sm" data-act="go-year">رفتن به گزارش سالانه</button></section>' +
+    '<section class="card pad"><h3>مرخصی و تعطیلی</h3><p class="muted small">همه‌ی جلسه‌های برنامه‌ریزی‌شده در یک بازه‌ی تاریخ یکجا حذف می‌شوند. تکرارها بعد از بازه ادامه پیدا می‌کنند.</p><button class="btn ghost" data-act="vacation">ثبت مرخصی</button></section>' +
     '<section class="card pad"><h3>قفل برنامه</h3><p class="small">' + (st.pinHash ? '✓ قفل فعال است؛ با باز کردن برنامه یا برگشتن به آن بعد از یک دقیقه، رمز خواسته می‌شود.' : 'قفل غیرفعال است.') + '</p>' +
     '<p class="muted small">رمز چهاررقمی فقط جلوی دیده شدن اتفاقی را می‌گیرد و داده را رمزگذاری نمی‌کند. اگر رمز را فراموش کنی، تنها راه پاک کردن داده و بازیابی از فایل پشتیبان است.</p>' +
     '<div class="acts">' + (st.pinHash ? '<button class="btn ghost" data-act="pin-set">تغییر رمز</button><button class="btn ghost danger" data-act="pin-off">حذف قفل</button>' : '<button class="btn ghost" data-act="pin-set">تعیین رمز</button>') + '</div></section>' +
@@ -533,7 +647,7 @@ function viewSettings() {
     '<div class="acts"><button class="btn" data-act="save-tpl">ذخیره‌ی متن</button><button class="btn ghost" data-act="reset-tpl">متن پیش‌فرض</button></div></section>' +
     '<section class="card pad"><h3>ذخیره‌سازی</h3><p id="persist" class="small">در حال بررسی…</p>' +
     '<p class="muted small">همه‌ی داده فقط روی همین گوشی و در همین مرورگر می‌ماند.</p><button class="btn ghost" data-act="persist">درخواست ذخیره‌ی پایدار</button></section>' +
-    '<p class="muted small center">دفتر جلسات، نسخه‌ی ۲.۲، ' + fa(S.clients.length) + ' مراجع، ' + fa(S.sessions.length) + ' جلسه</p>';
+    '<p class="muted small center">دفتر جلسات، نسخه‌ی ۲.۳، ' + fa(S.clients.length) + ' مراجع، ' + fa(S.sessions.length) + ' جلسه</p>';
   setTimeout(showPersist, 0);
   return { title: 'تنظیمات', sub: '', html: h };
 }
@@ -545,6 +659,23 @@ function render() {
   var ow = $('.wk'), prev = ow ? { ws: ow.dataset.ws, top: ow.scrollTop, left: ow.scrollLeft } : null;
   $('#title').textContent = v.title; $('#subtitle').textContent = v.sub; $('#main').innerHTML = v.html;
   layoutWeek(prev);
+  if (S.tab === 'clients' && S.clientQ) filterClients();
+  if (S.scrollTl) requestAnimationFrame(scrollDayTl);
+}
+// تایم‌لاین روز را تا «اکنون» یا اولین جلسه پایین می‌برد؛ فقط وقتی تب یا روز عوض شده و فهرست بی‌وضعیت‌ها در کار نیست.
+function scrollDayTl() {
+  S.scrollTl = false;
+  var col = $('.tl-day .tl-col'); if (!col || S.tab !== 'today' || $('#main .prow')) return;
+  var d = col.dataset.d, from = +col.dataset.from, hpx = +col.dataset.hpx, list = daySessions(d), m = null;
+  if (d === today()) {
+    var now = toMin(L.localView(Date.now(), L.TEHRAN).time);
+    if (now >= from * 60) m = now - 45;
+    else { var up = list.filter(function (s) { return !L.isPast(s); })[0]; if (up) m = toMin(up.time) - 30; }
+  } else if (list.length) m = toMin(list[0].time) - 30;
+  if (m === null) return;
+  var y = col.getBoundingClientRect().top + PAD + (m - from * 60) * hpx / 60;
+  if (y < window.innerHeight * 0.6) return;
+  window.scrollTo(0, Math.max(0, y + window.scrollY - $('.top').offsetHeight - 10));
 }
 window.addEventListener('resize', function () { var w = $('.wk'); if (w) layoutWeek({ ws: w.dataset.ws, top: w.scrollTop, left: w.scrollLeft }); });
 
@@ -577,7 +708,7 @@ function openSession(id) {
     '<button class="btn ghost" data-act="edit-session" data-id="' + s.id + '">ویرایش</button>' +
     '<button class="btn ghost danger" data-act="del-session" data-id="' + s.id + '">حذف جلسه</button>' +
     (s.seriesId && seriesActive(s.seriesId) ? '<button class="btn ghost danger" data-act="stop-series" data-id="' + s.id + '">توقف تکرار از این جلسه</button>' : '') +
-    '</div><p class="muted small">لغو به‌موقع را با «حذف جلسه» ثبت کن.</p>';
+    '</div><p class="muted small">لغو به‌موقع را با «حذف جلسه» ثبت کن.' + (s.seriesId && seriesActive(s.seriesId) && s.status === 'scheduled' ? ' برای جابه‌جا کردن روز یا ساعت ثابت این مراجع، «ویرایش» را بزن.' : '') + '</p>';
   openSheet(h);
 }
 
@@ -599,25 +730,51 @@ function readJdp(form, name) {
   return date;
 }
 function toMin(t) { var a = t.split(':'); return +a[0] * 60 + +a[1]; }
+// انتخاب ساعت ۲۴ساعته با رقم فارسی؛ مقدار در input پنهانِ name="time" نگه داشته می‌شود
+function timePicker(time, name) {
+  var hm = (time || '18:00').split(':'), h = +hm[0], m = +hm[1], mins = range(0, 11).map(function (x) { return x * 5; });
+  if (mins.indexOf(m) < 0) { mins.push(m); mins.sort(function (a, b) { return a - b; }); }
+  return '<div class="tp" data-tp="' + name + '"><select data-part="h" aria-label="ساعت">' + range(0, 23).map(function (x) { return '<option value="' + x + '"' + (x === h ? ' selected' : '') + '>' + fa(p2(x)) + '</option>'; }).join('') + '</select><b>:</b>' +
+    '<select data-part="mi" aria-label="دقیقه">' + mins.map(function (x) { return '<option value="' + x + '"' + (x === m ? ' selected' : '') + '>' + fa(p2(x)) + '</option>'; }).join('') + '</select>' +
+    '<input type="hidden" name="' + name + '" value="' + p2(h) + ':' + p2(m) + '"></div>';
+}
+function syncTp(box) { var v = p2(+box.querySelector('[data-part=h]').value) + ':' + p2(+box.querySelector('[data-part=mi]').value); box.querySelector('input[type=hidden]').value = v; return v; }
+function setTp(form, name, time) {
+  var box = form.querySelector('.tp[data-tp="' + name + '"]'); if (!box) return;
+  var hm = time.split(':'), mi = box.querySelector('[data-part=mi]');
+  box.querySelector('[data-part=h]').value = String(+hm[0]);
+  if (!mi.querySelector('option[value="' + (+hm[1]) + '"]')) { var o = document.createElement('option'); o.value = String(+hm[1]); o.textContent = fa(p2(+hm[1])); mi.appendChild(o); }
+  mi.value = String(+hm[1]); syncTp(box);
+}
+function repRadio(name, v) {
+  return '<div class="radio">' + [[0, 'یک‌بار'], [1, 'هر هفته'], [2, 'دو هفته یک‌بار']].map(function (x) {
+    return '<label><input type="radio" name="' + name + '" value="' + x[0] + '"' + (x[0] === v ? ' checked' : '') + '><span>' + x[1] + '</span></label>';
+  }).join('') + '</div>';
+}
+function repVal(form, name) { var r = form.querySelector('input[name="' + name + '"]:checked'); return r ? +r.value : 0; }
+function serText(x) { return (x.interval === 2 ? 'دو هفته یک‌بار، ' + L.weekdayName(x.startDate) + '‌ها' : 'هر ' + L.weekdayName(x.startDate)) + ' ساعت ' + fa(x.time) + '، ' + fa(x.minutes) + ' دقیقه'; }
 
 function openSessionForm(id, preset) {
   var s = id ? sess(id) : null;
   var list = S.clients.filter(function (c) { return !c.archived || (s && c.id === s.clientId); });
   if (!list.length) { toast('اول یک مراجع اضافه کن'); openClientForm(null); return; }
   preset = preset || {};
-  var date = s ? s.date : preset.date || today(), time = s ? s.time : preset.time || S.settings.lastTime || '18:00', minutes = s ? s.minutes : 60;
   var cid = s ? s.clientId : (client(preset.clientId) ? preset.clientId : ''), cName = cid ? client(cid).name : '';
+  var us = !s && cid && !preset.time ? L.usualSlot(cid, S.sessions, S.series) : null;
+  var date = s ? s.date : preset.date || today(), time = s ? s.time : preset.time || (us && us.time) || S.settings.lastTime || '18:00', minutes = s ? s.minutes : (us && us.minutes) || 60;
+  var ser = s && s.seriesId && seriesActive(s.seriesId) && s.status === 'scheduled' ? seriesOf(s.seriesId) : null;
   var h = '<div class="sh-head"><h2>' + (s ? 'ویرایش جلسه' : 'جلسه‌ی جدید') + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
-    '<form id="sf" data-id="' + (s ? s.id : '') + '" autocomplete="off">' +
+    '<form id="sf" data-id="' + (s ? s.id : '') + '"' + (preset.time ? ' data-fixtime="1"' : '') + ' autocomplete="off">' +
     '<div class="fld"><span>مراجع</span><input type="hidden" name="client" value="' + cid + '">' +
     (s ? '<input value="' + esc(cName) + '" disabled>' :
       '<div class="csel"><input type="search" id="cq" enterkeyhint="search" placeholder="جستجوی نام یا کد…" value="' + esc(cName) + '"><div class="copts" id="copts"></div></div>') + '</div>' +
     '<div class="fld"><span>تاریخ (به وقت تهران)</span>' + jDatePicker(date, 'd') + '</div>' +
-    '<label class="fld"><span>ساعت شروع (به وقت تهران)</span><input type="time" name="time" value="' + time + '" required></label>' +
+    '<div class="fld"><span>ساعت شروع (به وقت تهران)</span>' + timePicker(time, 'time') + '<small class="words" id="sf-usual">' + (us ? 'ساعت و مدت معمول این مراجع' : '') + '</small></div>' +
     '<label class="fld"><span>مدت (دقیقه)' + (s && s.invoiceId ? '، در صورت‌حساب و قفل' : '') + '</span><input name="minutes" inputmode="numeric" value="' + fa(minutes) + '" required' + (s && s.invoiceId ? ' readonly' : '') + '></label>' +
     '<div class="chips"' + (s && s.invoiceId ? ' hidden' : '') + '>' + [45, 50, 60, 65, 75, 90].map(function (m) { return '<button type="button" class="chipbtn" data-min="' + m + '">' + fa(m) + '</button>'; }).join('') + '</div>' +
-    (s ? '' : '<label class="chk"><input type="checkbox" name="repeat"> <span>تکرار هفتگی (جلسه‌های ۸ هفته‌ی آینده ساخته و خودکار تمدید می‌شوند)</span></label>') +
-    (s && s.seriesId && seriesActive(s.seriesId) ? '<label class="chk"><input type="checkbox" name="applySeries"> <span>ساعت و مدت را روی جلسه‌های بعدیِ این تکرار هم اعمال کن</span></label>' : '') +
+    (s ? '' : '<div class="fld"><span>تکرار (جلسه‌های ۸ هفته‌ی آینده ساخته و خودکار تمدید می‌شوند)</span>' + repRadio('rep', 0) + '</div>') +
+    (ser ? '<label class="chk"><input type="checkbox" name="applySeries"> <span>از این جلسه به بعد، روز، ساعت و مدتِ همه‌ی جلسه‌های این تکرار عوض شود (برای جابه‌جا کردن روز ثابت مراجع، تاریخ را روی روز تازه بگذار)</span></label>' +
+      '<div class="fld" id="sf-int" hidden><span>فاصله‌ی تکرار از این به بعد</span>' + repRadio('rep2', ser.interval === 2 ? 2 : 1).replace(/<label><input type="radio" name="rep2" value="0"[^]*?<\/label>/, '') + '</div>' : '') +
     '<div class="preview" id="sf-prev"></div><button class="btn block" type="submit">ذخیره</button></form>';
   openSheet(h);
   if (!s) clientOpts($('#sf'), !cid);
@@ -637,6 +794,12 @@ function clientOpts(form, show, all) {
 function pickClient(form, id) {
   var c = client(id); if (!c) return;
   form.elements.client.value = id; $('#cq', form).value = c.name; $('#copts', form).innerHTML = '';
+  var us = L.usualSlot(id, S.sessions, S.series), note = $('#sf-usual', form);
+  if (us && !form.dataset.fixtime && !form.dataset.touched) {
+    setTp(form, 'time', us.time);
+    if (!form.elements.minutes.readOnly) form.elements.minutes.value = fa(us.minutes);
+    if (note) note.textContent = 'ساعت و مدت معمول این مراجع گذاشته شد';
+  } else if (note) note.textContent = '';
   $('#cq', form).blur(); sessionPreview(form);
 }
 function clashLine(x) {
@@ -649,30 +812,43 @@ function formCands(form, c) {
   var date = readJdp(form, 'd'), time = form.elements.time.value, minutes = L.parseIntInput(form.elements.minutes.value);
   if (!/^\d\d:\d\d$/.test(time) || !(minutes > 0)) return [];
   if (s) {
-    var out = [Object.assign({}, s, { date: date, time: time, minutes: minutes })];
-    if (form.elements.applySeries && form.elements.applySeries.checked)
-      S.sessions.forEach(function (x) { if (x.seriesId === s.seriesId && x.id !== s.id && x.status === 'scheduled' && x.date > s.date && !x.invoiceId) out.push(Object.assign({}, x, { time: time, minutes: minutes })); });
-    return out;
+    if (moving(form)) {
+      var k = 0, mv = seriesMove(form, s, date, time, minutes, function () { return '_m' + (k++); });
+      // جلسه‌هایی که حذف می‌شوند با وضعیت «غیبت» می‌آیند تا نه خودشان تداخل حساب شوند و نه با بقیه مقایسه شوند
+      return mv.updated.concat(mv.created).concat(mv.deleted.map(function (id) { return { id: id, status: 'no_show' }; }));
+    }
+    return [Object.assign({}, s, { date: date, time: time, minutes: minutes })];
   }
-  if (form.elements.repeat && form.elements.repeat.checked)
-    return L.seriesDates({ startDate: date, generatedUntil: null }, today()).map(function (d, i) { return { id: '_' + i, date: d, time: time, minutes: minutes, status: 'scheduled' }; });
+  var rp = repVal(form, 'rep');
+  if (rp) return L.seriesDates({ startDate: date, generatedUntil: null, interval: rp }, today()).map(function (d, i) { return { id: '_' + i, date: d, time: time, minutes: minutes, status: 'scheduled' }; });
   return [{ id: '_', date: date, time: time, minutes: minutes, status: 'scheduled' }];
 }
+function moving(form) { return !!(form.elements.applySeries && form.elements.applySeries.checked); }
+function seriesMove(form, s, date, time, minutes, makeId) {
+  return L.moveSeries({ series: seriesOf(s.seriesId), sessions: S.sessions, fromDate: s.date, date: date, time: time, minutes: minutes,
+    interval: repVal(form, 'rep2') || 1, client: client(s.clientId), settings: S.settings, today: today(), makeId: makeId });
+}
 function sessionPreview(form) {
+  var tp = form.querySelector('.tp'); if (tp) syncTp(tp);
+  var si = $('#sf-int', form); if (si) si.hidden = !moving(form);
   var s = form.dataset.id ? sess(form.dataset.id) : null, c = client(form.elements.client.value);
   var date = readJdp(form, 'd'), time = form.elements.time.value, minutes = L.parseIntInput(form.elements.minutes.value);
   var prev = $('#sf-prev', form);
   if (!c || !/^\d\d:\d\d$/.test(time)) { prev.innerHTML = ''; return; }
   var tmp = { id: '_', date: date, time: time, minutes: minutes > 0 ? minutes : 0 }, lv = L.clientLocal(tmp, c.tz);
   var rate = s ? s.rateUsed : L.effectiveRate(c, S.settings), amt = minutes > 0 ? L.sessionAmount(rate, minutes) : 0;
-  var cl = L.findClashes(formCands(form, c), S.sessions), many = formCands(form, c).length > 1;
+  var cands = formCands(form, c), cl = L.findClashes(cands, S.sessions), many = cands.length > 1, mvTxt = '';
+  if (s && moving(form)) {
+    var mv = seriesMove(form, s, date, time, minutes > 0 ? minutes : s.minutes, function () { return '_'; });
+    mvTxt = '<br>از این جلسه به بعد: <b>' + esc(serText(mv.series)) + '</b>، ' + fa(mv.updated.length + mv.created.length) + ' جلسه‌ی برنامه‌ریزی‌شده' + (mv.deleted.length ? '، ' + fa(mv.deleted.length) + ' جلسه‌ی اضافه حذف می‌شود' : '');
+  }
   prev.innerHTML = 'به وقت مراجع: <b>' + L.weekdayName(lv.date) + ' ' + L.jDateStr(lv.date) + '، ' + fa(lv.time) + '</b> <span class="muted">(' + esc(tzLabel(c.tz)) + ')</span><br>' + L.gDateStr(lv.date) + '<br>' +
-    'مبلغ: <b>' + money(amt) + ' تومان</b> <span class="muted">(تعرفه‌ی ' + money(rate) + ')</span>' +
+    'مبلغ: <b>' + money(amt) + ' تومان</b> <span class="muted">(تعرفه‌ی ' + money(rate) + ')</span>' + mvTxt +
     (L.dstShift(tmp, c.tz) ? '<br>⚠ در این هفته ساعت منطقه‌ی مراجع نسبت به هفته‌ی قبل عوض می‌شود.' : '') +
     (cl.length ? '<br><b style="color:var(--danger)">⚠ تداخل' + (many ? ' در ' + fa(cl.length) + ' مورد' : '') + ':</b><br>' + cl.slice(0, 4).map(function (x) { return esc(clashLine(x)); }).join('<br>') + (cl.length > 4 ? '<br>…' : '') : '');
 }
 function saveSession(form) {
-  var s = form.dataset.id ? sess(form.dataset.id) : null;
+  var s = form.dataset.id ? sess(form.dataset.id) : null, tpb = form.querySelector('.tp'); if (tpb) syncTp(tpb);
   var date = readJdp(form, 'd'), time = form.elements.time.value, minutes = L.parseIntInput(form.elements.minutes.value);
   if (!s && !client(form.elements.client.value)) return toast('مراجع را از فهرست انتخاب کن');
   if (!/^\d\d:\d\d$/.test(time)) return toast('ساعت شروع را وارد کن');
@@ -681,9 +857,9 @@ function saveSession(form) {
   if (cl.length && !confirm('⚠ این ساعت با جلسه‌ی دیگری تداخل دارد:\n' + cl.slice(0, 6).map(clashLine).join('\n') + (cl.length > 6 ? '\n… و ' + fa(cl.length - 6) + ' مورد دیگر' : '') + '\n\nبا این حال ذخیره شود؟')) return;
   var puts = { sessions: [] };
   if (!s) {
-    var c = client(form.elements.client.value), rate = L.effectiveRate(c, S.settings);
-    if (form.elements.repeat && form.elements.repeat.checked) {
-      var ser = { id: uid(), clientId: c.id, startDate: date, time: time, minutes: minutes, active: true, generatedUntil: null, createdAt: Date.now() };
+    var c = client(form.elements.client.value), rate = L.effectiveRate(c, S.settings), rp = repVal(form, 'rep');
+    if (rp) {
+      var ser = { id: uid(), clientId: c.id, startDate: date, time: time, minutes: minutes, interval: rp, active: true, generatedUntil: null, createdAt: Date.now() };
       var r = L.buildSeriesSessions(ser, c, S.settings, today(), uid);
       ser.generatedUntil = r.generatedUntil;
       puts.series = [ser]; puts.sessions = r.sessions;
@@ -696,60 +872,68 @@ function saveSession(form) {
       S.settings = st;
       if (puts.series) S.series.push(puts.series[0]);
       Array.prototype.push.apply(S.sessions, puts.sessions);
-      closeSheet(); render(); toast(puts.sessions.length > 1 ? fa(puts.sessions.length) + ' جلسه‌ی هفتگی ساخته شد' : 'جلسه ثبت شد');
+      closeSheet(); render();
+      var created = { sessions: puts.sessions.map(function (x) { return x.id; }) }; if (puts.series) created.series = [puts.series[0].id];
+      withUndo(puts.sessions.length > 1 ? fa(puts.sessions.length) + ' جلسه‌ی ' + (rp === 2 ? 'دوهفته‌یک‌بار' : 'هفتگی') + ' ساخته شد' : 'جلسه ثبت شد', {}, created);
+    });
+  }
+  if (moving(form)) {
+    if (s.invoiceId && minutes !== s.minutes) return toast('مدت جلسه‌ی داخل صورت‌حساب قفل است');
+    var serO = seriesOf(s.seriesId), mv = seriesMove(form, s, date, time, minutes, uid);
+    var before = { series: [clone(serO)], sessions: mv.updated.concat(mv.deleted.map(function (id) { return { id: id }; })).map(function (x) { return clone(sess(x.id)); }) };
+    return commit({ series: [mv.series], sessions: mv.updated.concat(mv.created) }, { sessions: mv.deleted }).then(function () {
+      mv.updated.forEach(function (n) { var o = sess(n.id); Object.keys(o).forEach(function (k) { delete o[k]; }); Object.assign(o, n); });
+      Array.prototype.push.apply(S.sessions, mv.created);
+      S.sessions = S.sessions.filter(function (x) { return mv.deleted.indexOf(x.id) < 0; });
+      var so = seriesOf(serO.id); Object.keys(so).forEach(function (k) { delete so[k]; }); Object.assign(so, mv.series);
+      render(); openSession(s.id);
+      withUndo('تکرار جابه‌جا شد: ' + serText(mv.series), before, { sessions: mv.created.map(function (x) { return x.id; }) }, function () { if (sheetOpen) openSession(s.id); });
     });
   }
   var upd = Object.assign({}, s, { date: date, time: time, minutes: minutes, amount: L.sessionAmount(s.rateUsed, minutes) });
   if (date !== s.date || time !== s.time) delete upd.remindedAt;
-  puts.sessions.push(upd);
-  var serUpd = null;
-  if (form.elements.applySeries && form.elements.applySeries.checked) {
-    serUpd = Object.assign({}, seriesOf(s.seriesId), { time: time, minutes: minutes });
-    puts.series = [serUpd];
-    S.sessions.forEach(function (x) {
-      if (x.seriesId === s.seriesId && x.id !== s.id && x.status === 'scheduled' && x.date > s.date && !x.invoiceId) {
-        var n = Object.assign({}, x, { time: time, minutes: minutes, amount: L.sessionAmount(x.rateUsed, minutes) });
-        if (time !== x.time) delete n.remindedAt;
-        puts.sessions.push(n);
-      }
-    });
-  }
-  return commit(puts).then(function () {
-    puts.sessions.forEach(function (n) { var o = sess(n.id); Object.keys(o).forEach(function (k) { delete o[k]; }); Object.assign(o, n); });
-    if (serUpd) Object.assign(seriesOf(serUpd.id), serUpd);
-    render(); openSession(s.id); toast('ذخیره شد' + (puts.sessions.length > 1 ? '، ' + fa(puts.sessions.length - 1) + ' جلسه‌ی بعدی هم' : ''));
+  var old = clone(s);
+  return commit({ sessions: [upd] }).then(function () {
+    Object.keys(s).forEach(function (k) { delete s[k]; }); Object.assign(s, upd);
+    render(); openSession(s.id);
+    withUndo('ذخیره شد', { sessions: [old] }, null, function () { if (sheetOpen) openSession(old.id); });
   });
 }
 function setStatus(id, v, reopen) {
   var s = sess(id), upd = Object.assign({}, s, { status: v });
   if (s.invoiceId && L.isAbsence(upd) && !L.isAbsence(s)) return toast('این جلسه در صورت‌حساب است؛ اول از صورت‌حساب خارجش کن');
   if (!L.isAbsence(upd)) upd.forgiven = false;
-  return commit({ sessions: [upd] }).then(function () { Object.assign(s, upd); render(); if (reopen) openSession(id); else toast('ثبت شد: ' + L.STATUS[v]); });
+  var old = clone(s);
+  return commit({ sessions: [upd] }).then(function () {
+    Object.assign(s, upd); render(); if (reopen) openSession(id);
+    withUndo('ثبت شد: ' + L.STATUS[v], { sessions: [old] }, null, function () { if (sheetOpen) openSession(id); });
+  });
 }
 function heldAll() {
   var list = pendingList();
   if (!list.length || !confirm(fa(list.length) + ' جلسه‌ی گذشته «برگزارشده» ثبت شود؟\nاگر غیبت یا لغوی بین آن‌هاست، اول همان را جدا ثبت کن.')) return;
-  var ups = list.map(function (s) { return Object.assign({}, s, { status: 'held', forgiven: false }); });
-  commit({ sessions: ups }).then(function () { ups.forEach(function (n) { Object.assign(sess(n.id), n); }); render(); toast(fa(ups.length) + ' جلسه ثبت شد'); });
+  var ups = list.map(function (s) { return Object.assign({}, s, { status: 'held', forgiven: false }); }), olds = list.map(clone);
+  commit({ sessions: ups }).then(function () { ups.forEach(function (n) { Object.assign(sess(n.id), n); }); render(); withUndo(fa(ups.length) + ' جلسه ثبت شد', { sessions: olds }); });
 }
 function toggleForgive(id) {
   if (sess(id).invoiceId) return toast('این جلسه در صورت‌حساب است؛ اول از صورت‌حساب خارجش کن');
-  var s = sess(id), upd = Object.assign({}, s, { forgiven: !s.forgiven });
-  commit({ sessions: [upd] }).then(function () { Object.assign(s, upd); render(); openSession(id); toast(upd.forgiven ? 'بخشیده شد' : 'بخشش لغو شد'); });
+  var s = sess(id), upd = Object.assign({}, s, { forgiven: !s.forgiven }), old = clone(s);
+  commit({ sessions: [upd] }).then(function () { Object.assign(s, upd); render(); openSession(id); withUndo(upd.forgiven ? 'بخشیده شد' : 'بخشش لغو شد', { sessions: [old] }, null, function () { if (sheetOpen) openSession(id); }); });
 }
 function deleteSession(id) {
   if (sess(id).invoiceId) return toast('این جلسه در صورت‌حساب است؛ اول از صورت‌حساب خارجش کن');
   if (!confirm('این جلسه حذف شود؟')) return;
-  commit(null, { sessions: [id] }).then(function () { S.sessions = S.sessions.filter(function (x) { return x.id !== id; }); closeSheet(); render(); toast('جلسه حذف شد'); });
+  var old = clone(sess(id));
+  commit(null, { sessions: [id] }).then(function () { S.sessions = S.sessions.filter(function (x) { return x.id !== id; }); closeSheet(); render(); withUndo('جلسه حذف شد', { sessions: [old] }); });
 }
 function stopSeries(seriesId, fromDate, after) {
   var ser = seriesOf(seriesId); if (!ser) return;
   var del = S.sessions.filter(function (x) { return x.seriesId === seriesId && x.status === 'scheduled' && x.date >= fromDate && !x.invoiceId; });
   if (!confirm('تکرار متوقف شود و ' + fa(del.length) + ' جلسه‌ی برنامه‌ریزی‌شده از ' + L.jDateStr(fromDate) + ' به بعد حذف شود؟')) return;
-  var ids = del.map(function (x) { return x.id; }), upd = Object.assign({}, ser, { active: false });
+  var ids = del.map(function (x) { return x.id; }), upd = Object.assign({}, ser, { active: false }), before = { series: [clone(ser)], sessions: del.map(clone) };
   commit({ series: [upd] }, { sessions: ids }).then(function () {
     ser.active = false; S.sessions = S.sessions.filter(function (x) { return ids.indexOf(x.id) < 0; });
-    render(); after(); toast('تکرار متوقف شد');
+    render(); after(); withUndo('تکرار متوقف شد', before);
   });
 }
 function reminder(id) { var s = sess(id); return L.reminderText(S.settings.reminderTemplate, s, client(s.clientId)); }
@@ -793,8 +977,8 @@ function openClient(id) {
     (abs.length ? abs.map(function (s) {
       return '<div class="line" data-act="session" data-id="' + s.id + '"><span>' + L.jDateStr(s.date, true) + '، ' + L.STATUS[s.status] + '</span><span>' + chargeLabel(L.chargeInfo(s, S.abs), s) + '</span></div>';
     }).join('') : '<p class="muted small">موردی ثبت نشده.</p>') + '</section>';
-  if (ser.length) h += '<section class="card pad"><h3>تکرار هفتگی</h3>' + ser.map(function (x) {
-    return '<div class="line"><span>هر ' + L.weekdayName(x.startDate) + ' ساعت ' + fa(x.time) + '، ' + fa(x.minutes) + ' دقیقه</span><button class="btn xs ghost danger" data-act="stop-series-c" data-sid="' + x.id + '" data-cid="' + c.id + '">توقف</button></div>';
+  if (ser.length) h += '<section class="card pad"><h3>تکرار</h3>' + ser.map(function (x) {
+    return '<div class="line"><span>' + serText(x) + '</span><button class="btn xs ghost danger" data-act="stop-series-c" data-sid="' + x.id + '" data-cid="' + c.id + '">توقف</button></div>';
   }).join('') + '</section>';
   h += '<p class="small">' + (next.length ? 'جلسه‌ی بعدی: ' + L.weekdayName(next[0].date) + ' ' + L.jDateStr(next[0].date) + ' ساعت ' + fa(next[0].time) + '، ' + fa(next.length) + ' جلسه‌ی برنامه‌ریزی‌شده' : 'جلسه‌ی برنامه‌ریزی‌شده‌ای ندارد.') + '</p>' +
     '<div class="acts">' + (c.archived ? '' : '<button class="btn" data-act="new-session-c" data-id="' + c.id + '">جلسه‌ی جدید</button>') +
@@ -883,13 +1067,21 @@ function viewDue() {
     (dk.length ? dk.map(function (k) { return '<div class="tile"><small>طلب باز (' + curName(k) + ')</small><b>' + L.fmtCur(due[k], k) + '</b></div>'; }).join('') : '<div class="tile"><small>طلب باز</small><b>۰</b></div>') +
     ck.map(function (k) { return '<div class="tile"><small>بستانکاری مراجعین (' + curName(k) + ')</small><b class="cr">' + L.fmtCur(cred[k], k) + '</b><em> پیش‌پرداخت مصرف‌نشده</em></div>'; }).join('') +
     '<div class="tile"><small>کسب‌شده‌ی صورت‌حساب‌نشده</small><b>' + money(un.toman) + '</b><em> تومان، ' + fa(un.count) + ' جلسه</em></div></div>';
-  var rows = S.clients.filter(function (c) { var u = L.uninvoiced(S.sessions, S.abs, c.id); return u.count || balanceText(acc[c.id]); });
-  h += '<h2 class="sec">به تفکیک مراجع</h2>' + (rows.length ? rows.map(function (c) {
-    var u = L.uninvoiced(S.sessions, S.abs, c.id);
-    return '<div class="card crow" data-act="client" data-id="' + c.id + '"><div><b>' + esc(c.name) + '</b> <span class="chip s-scheduled">' + curName(c.currency) + '</span>' +
-      '<div class="r2">' + (balanceText(acc[c.id]) || 'صورت‌حساب بازی ندارد') + '</div>' +
+  // اول کسانی که صورت‌حساب باز دارند (مانده‌ی بیشتر بالاتر، به تومانِ نرخ صدور)، بعد بستانکارها، بعد بیشترین کارکرد صورت‌حساب‌نشده
+  var rows = S.clients.map(function (c) {
+    var u = L.uninvoiced(S.sessions, S.abs, c.id), a = acc[c.id] || {}, dueT = 0, cr = 0;
+    S.invoices.forEach(function (i) { if (i.clientId === c.id) { var r = L.invoiceStatus(i, S.payments).remainingMinor; if (r) dueT += L.minorToToman(r, i.rate, i.currency); } });
+    Object.keys(a).forEach(function (k) { cr += a[k].credit; });
+    return { c: c, u: u, dueT: dueT, cr: cr, bt: balanceText(a) };
+  }).filter(function (x) { return x.u.count || x.bt; }).sort(function (a, b) {
+    return (b.dueT > 0) - (a.dueT > 0) || b.dueT - a.dueT || (b.cr > 0) - (a.cr > 0) || b.u.toman - a.u.toman;
+  });
+  h += '<h2 class="sec">به تفکیک مراجع</h2>' + (rows.length ? rows.map(function (x) {
+    var c = x.c, u = x.u;
+    return '<div class="card crow due-row" data-act="client" data-id="' + c.id + '"><div><b>' + esc(c.name) + '</b> <span class="chip s-scheduled">' + curName(c.currency) + '</span>' +
+      (x.bt ? '<div class="r2">' + x.bt + '</div>' : '') +
       (u.count ? '<div class="r2">صورت‌حساب‌نشده: ' + fa(u.count) + ' جلسه، ' + money(u.toman) + ' تومان</div>' : '') + '</div>' +
-      (u.count ? '<button class="btn xs" data-act="new-invoice" data-id="' + c.id + '">صورت‌حساب</button>' : '') + '</div>';
+      (u.count ? '<button class="btn sm" data-act="new-invoice" data-id="' + c.id + '">صورت‌حساب</button>' : '') + '</div>';
   }).join('') : '<p class="muted small">طلب یا بستانکاری‌ای وجود ندارد.</p>');
   var open = S.invoices.filter(function (i) { return L.invoiceStatus(i, S.payments).status !== 'settled'; }).sort(function (a, b) { return b.no - a.no; });
   var done = S.invoices.filter(function (i) { return L.invoiceStatus(i, S.payments).status === 'settled'; }).sort(function (a, b) { return b.no - a.no; });
@@ -968,7 +1160,7 @@ function openInvoice(id) {
       var s = sess(x.sessionId), cur = s ? L.itemCharge(s, S.abs) : null, d = s ? s.date : x.date;
       return '<div class="line"><span>' + L.weekdayName(d) + ' ' + L.jDateStr(d) + '، ' + fa(x.minutes) + ' دقیقه، ' + (s ? (s.status === 'scheduled' ? (L.isPast(s) ? 'بی‌وضعیت' : 'پیش‌رو') : s.status === 'held' ? 'برگزارشده' : L.STATUS[s.status]) : x.label) +
         (cur !== null && cur !== x.amount ? '<br><span class="small" style="color:var(--warn)">⚠ مبلغ فعلی این جلسه ' + money(cur) + ' است</span>' : '') + '</span>' +
-        '<span><b>' + money(x.amount) + '</b> <button class="btn xs ghost danger" data-act="inv-remove" data-id="' + inv.id + '" data-sid="' + x.sessionId + '">خارج</button></span></div>';
+        '<span><b>' + money(x.amount) + '</b> <button class="btn xs ghost danger" data-act="inv-remove" data-id="' + inv.id + '" data-sid="' + x.sessionId + '">حذف از صورت‌حساب</button></span></div>';
     }).join('') + '</section>' +
     '<section class="card pad"><h3>پرداخت‌ها</h3>' + (st.parts.length ? st.parts.map(function (x) {
       var p = x.payment, early = L.paidFromCredit(p, inv), solo = x.whole && L.allocsOf(p).length === 1 && !early;
@@ -978,7 +1170,7 @@ function openInvoice(id) {
         (solo ? '<button class="btn xs ghost danger" data-act="pay-del" data-id="' + p.id + '" data-ctx="inv:' + inv.id + '">حذف</button>'
           : '<button class="btn xs ghost" data-act="alloc-release" data-id="' + p.id + '" data-inv="' + inv.id + '">برداشتن</button>') + '</div>';
     }).join('') + '<p class="muted small">«برداشتن» آن مبلغ را از این صورت‌حساب برمی‌دارد و به بستانکاری مراجع برمی‌گرداند؛ پول حذف نمی‌شود.</p>' : '<p class="muted small">هنوز پرداختی ثبت نشده.</p>') + '</section>' +
-    '<div class="acts">' + (st.remainingMinor ? '<button class="btn" data-act="pay-new" data-id="' + inv.id + '">ثبت پرداخت</button>' : '') + '<button class="btn ghost" data-act="inv-copy" data-id="' + inv.id + '">کپی متن صورت‌حساب</button>' +
+    '<div class="acts">' + (st.remainingMinor ? '<button class="btn" data-act="pay-new" data-id="' + inv.id + '">ثبت پرداخت</button>' : '') + '<button class="btn ghost" data-act="inv-img" data-id="' + inv.id + '">تصویر صورت‌حساب</button><button class="btn ghost" data-act="inv-copy" data-id="' + inv.id + '">کپی متن</button>' +
     (navigator.share ? '<button class="btn ghost" data-act="inv-share" data-id="' + inv.id + '">ارسال…</button>' : '') +
     '<button class="btn ghost danger" data-act="inv-del" data-id="' + inv.id + '">حذف صورت‌حساب</button></div>';
   openSheet(h);
@@ -1088,7 +1280,7 @@ function removeFromInvoice(invId, sid) {
   commit(puts, dels).then(function () {
     if (s) delete s.invoiceId; storePayments(puts.payments);
     if (gone) { S.invoices = S.invoices.filter(function (x) { return x.id !== inv.id; }); render(); closeSheet(); toast('صورت‌حساب خالی حذف شد'); }
-    else { Object.assign(inv, ni); render(); openInvoice(inv.id); toast('جلسه خارج شد'); }
+    else { Object.assign(inv, ni); render(); openInvoice(inv.id); toast('جلسه از صورت‌حساب حذف شد'); }
   });
 }
 function deleteInvoice(id) {
@@ -1099,6 +1291,59 @@ function deleteInvoice(id) {
     ups.forEach(function (n) { delete sess(n.id).invoiceId; }); storePayments(pays); S.invoices = S.invoices.filter(function (x) { return x.id !== id; });
     closeSheet(); render(); toast('صورت‌حساب حذف شد');
   });
+}
+/* --- تصویر صورت‌حساب (PNG) --- */
+function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+function invoiceCanvas(inv) {
+  var m = L.invoiceModel(inv, client(inv.clientId), S.payments, S.settings.issuer), F = getComputedStyle(document.body).fontFamily;
+  var W = 1080, P = 70, RH = 104, TH = 74, headH = m.issuer ? 300 : 250;
+  var cardY = headH + 120, cardH = 90 + m.rows.length * RH + 20, totY = cardY + cardH + 40, totH = 30 + m.totals.length * TH + 20, H = totY + totH + 60;
+  var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  var x = cv.getContext('2d'); x.direction = 'rtl'; x.textBaseline = 'alphabetic';
+  function txt(t, X, Y, size, weight, color, align) { x.font = (weight || 500) + ' ' + size + 'px ' + F; x.fillStyle = color || '#1d2b33'; x.textAlign = align || 'right'; x.fillText(t, X, Y); }
+  x.fillStyle = '#fbf8f3'; x.fillRect(0, 0, W, H);
+  var g = x.createLinearGradient(W, 0, 0, headH); g.addColorStop(0, '#0e9f8e'); g.addColorStop(1, '#22b8cf'); x.fillStyle = g; x.fillRect(0, 0, W, headH);
+  var y0 = 108;
+  if (m.issuer) { txt(m.issuer, W - P, y0, 40, 700, 'rgba(255,255,255,.92)'); y0 += 76; }
+  txt(m.title, W - P, y0, 58, 800, '#fff'); txt(m.date, W - P, y0 + 62, 32, 500, 'rgba(255,255,255,.9)');
+  txt('مراجع:', W - P, headH + 72, 34, 500, '#66737a');
+  x.font = '700 40px ' + F; var lw = x.measureText('مراجع: ').width; txt(m.client, W - P - lw - 10, headH + 72, 40, 800);
+  // جدول جلسه‌ها
+  x.fillStyle = '#fff'; rr(x, P - 20, cardY, W - 2 * P + 40, cardH, 28); x.fill(); x.strokeStyle = '#ece6dc'; x.lineWidth = 2; x.stroke();
+  txt('جلسه', W - P, cardY + 58, 28, 700, '#66737a'); txt('مبلغ (تومان)', P, cardY + 58, 28, 700, '#66737a', 'left');
+  m.rows.forEach(function (r, i) {
+    var Y = cardY + 90 + i * RH;
+    x.strokeStyle = '#ece6dc'; x.setLineDash(i ? [8, 8] : []); x.beginPath(); x.moveTo(P, Y); x.lineTo(W - P, Y); x.stroke(); x.setLineDash([]);
+    txt(r.date, W - P, Y + 46, 34, 700); txt(r.gdate + '، ' + r.desc, W - P, Y + 86, 27, 500, '#66737a');
+    txt(r.amount, P, Y + 62, 36, 700, '#1d2b33', 'left');
+  });
+  // جمع‌ها
+  x.fillStyle = '#e4f5f2'; rr(x, P - 20, totY, W - 2 * P + 40, totH, 28); x.fill();
+  m.totals.forEach(function (t, i) {
+    var Y = totY + 30 + i * TH + 50, col = t.accent ? '#0e9f8e' : t.ok ? '#15803d' : '#1d2b33';
+    txt(t.label, W - P, Y, t.strong ? 34 : 31, t.strong ? 800 : 500, t.strong ? col : '#3c4a52');
+    txt(t.value, P, Y, t.strong ? 40 : 33, t.strong ? 800 : 700, col, 'left');
+  });
+  return cv;
+}
+function openInvoiceImage(id) {
+  var inv = findInv(id); if (!inv) return;
+  var url = invoiceCanvas(inv).toDataURL('image/png');
+  openSheet('<div class="sh-head"><h2>تصویر صورت‌حساب ' + fa(inv.no) + '</h2><button class="x" data-act="close" aria-label="بستن">✕</button></div>' +
+    '<img class="imgprev" alt="تصویر صورت‌حساب" src="' + url + '">' +
+    (S.settings.issuer ? '' : '<p class="muted small">نام خودت را می‌توانی در «تنظیمات ← صورت‌حساب» بگذاری تا بالای تصویر بیاید.</p>') +
+    '<div class="acts">' + (canShareImage() ? '<button class="btn" data-act="img-share" data-id="' + id + '">ارسال تصویر…</button>' : '') +
+    '<button class="btn ' + (canShareImage() ? 'ghost' : '') + '" data-act="img-save" data-id="' + id + '">ذخیره در گوشی</button><button class="btn ghost" data-act="invoice" data-id="' + id + '">بازگشت</button></div>');
+}
+function canShareImage() {
+  try { return !!(navigator.canShare && navigator.canShare({ files: [new File([''], 'a.png', { type: 'image/png' })] })); } catch (e) { return false; }
+}
+function shareInvoiceImage(id, share) {
+  var inv = findInv(id), name = 'invoice-' + inv.no + '.png';
+  invoiceCanvas(inv).toBlob(function (b) {
+    if (share) navigator.share({ files: [new File([b], name, { type: 'image/png' })], title: 'صورت‌حساب ' + fa(inv.no) }).catch(function () {});
+    else { downloadBlob(b, name); toast('تصویر در پوشه‌ی Download ذخیره شد'); }
+  }, 'image/png');
 }
 function invoiceShareText(id) { var inv = findInv(id); return L.invoiceText(inv, client(inv.clientId), S.payments); }
 // بخش مالی برگه‌ی مراجع
@@ -1203,8 +1448,8 @@ function saveVacation(form) {
   if (v.to < v.from) return toast('تاریخ پایان قبل از شروع است');
   if (!v.list.length) return toast('جلسه‌ای در این بازه نیست');
   if (!confirm(fa(v.list.length) + ' جلسه از ' + L.jDateStr(v.from) + ' تا ' + L.jDateStr(v.to) + ' حذف شود؟')) return;
-  var ids = v.list.map(function (s) { return s.id; });
-  commit(null, { sessions: ids }).then(function () { S.sessions = S.sessions.filter(function (s) { return ids.indexOf(s.id) < 0; }); closeSheet(); render(); toast(fa(ids.length) + ' جلسه حذف شد'); });
+  var ids = v.list.map(function (s) { return s.id; }), olds = v.list.map(clone);
+  commit(null, { sessions: ids }).then(function () { S.sessions = S.sessions.filter(function (s) { return ids.indexOf(s.id) < 0; }); closeSheet(); render(); withUndo(fa(ids.length) + ' جلسه حذف شد', { sessions: olds }); });
 }
 
 /* ===== قفل ===== */
@@ -1294,9 +1539,9 @@ function extendSeries() {
 document.addEventListener('click', function (e) {
   if (locked && !e.target.closest('#lock')) return;
   var tab = e.target.closest('[data-tab]');
-  if (tab) { S.tab = tab.dataset.tab; if (S.tab === 'today') S.day = null; render(); window.scrollTo(0, 0); return; }
+  if (tab) { S.tab = tab.dataset.tab; if (S.tab === 'today') { S.day = null; S.scrollTl = true; } render(); window.scrollTo(0, 0); return; }
   var chip = e.target.closest('[data-min]');
-  if (chip) { var f = chip.form; f.elements.minutes.value = fa(chip.dataset.min); sessionPreview(f); return; }
+  if (chip) { var f = chip.form; f.elements.minutes.value = fa(chip.dataset.min); f.dataset.touched = '1'; sessionPreview(f); return; }
   var el = e.target.closest('[data-act]'); if (!el) return;
   var id = el.dataset.id, s;
   switch (el.dataset.act) {
@@ -1320,8 +1565,10 @@ document.addEventListener('click', function (e) {
     case 'pick-client': return pickClient(el.closest('form'), id);
     case 'slot': return showGhost(el, e);
     case 'slot-new': return openSessionForm(null, { date: el.dataset.d, time: el.dataset.t });
-    case 'open-day': S.tab = 'today'; S.day = el.dataset.d === today() ? null : el.dataset.d; render(); window.scrollTo(0, 0); return;
-    case 'day': var dd = +el.dataset.d; S.day = dd === 0 ? null : L.addDays(S.day || today(), dd); if (S.day === today()) S.day = null; render(); return;
+    case 'open-day': S.tab = 'today'; S.day = el.dataset.d === today() ? null : el.dataset.d; S.scrollTl = true; render(); window.scrollTo(0, 0); return;
+    case 'day': var dd = +el.dataset.d; S.day = dd === 0 ? null : L.addDays(S.day || today(), dd); if (S.day === today()) S.day = null; S.scrollTl = true; render(); window.scrollTo(0, 0); return;
+    case 'nu-hide': return saveSettings({ nuHiddenOn: today() });
+    case 'cl-sort': S.clientSort = el.dataset.v; render(); return;
     case 'view-mode': var vm = {}; vm[el.dataset.k] = el.dataset.v; return saveSettings(vm);
     case 'inc-day': S.incMode = 'day'; S.incDay = el.dataset.d === today() ? null : el.dataset.d; render(); window.scrollTo(0, 0); return;
     case 'save-tl':
@@ -1336,10 +1583,18 @@ document.addEventListener('click', function (e) {
     case 'del-client': return deleteClient(id);
     case 'week': var d = +el.dataset.d; S.week = d === 0 ? null : L.addDays(S.week || L.weekStart(today()), d); render(); return;
     case 'inc-mode': S.incMode = el.dataset.v; render(); return;
+    case 'inc-month': S.incMode = 'month'; S.incMonth = { jy: +el.dataset.y, jm: +el.dataset.m }; render(); window.scrollTo(0, 0); return;
+    case 'csv': return exportCsv(el.dataset.k);
+    case 'go-year': S.tab = 'income'; S.incMode = 'year'; render(); window.scrollTo(0, 0); return;
+    case 'inv-img': return openInvoiceImage(id);
+    case 'img-share': return shareInvoiceImage(id, true);
+    case 'img-save': return shareInvoiceImage(id, false);
+    case 'save-issuer': return saveSettings({ issuer: $('#set-issuer').value.trim().slice(0, 60) }, 'ذخیره شد');
     case 'inc-nav':
       var n = +el.dataset.d;
       if (S.incMode === 'day') { S.incDay = n === 0 ? null : L.addDays(S.incDay || today(), n); if (S.incDay === today()) S.incDay = null; }
       else if (S.incMode === 'week') S.incWeek = n === 0 ? null : L.addDays(S.incWeek || L.weekStart(today()), 7 * n);
+      else if (S.incMode === 'year') { var cy = L.toJalali(today()).jy; S.incYear = n === 0 ? null : (S.incYear || cy) + n; if (S.incYear === cy) S.incYear = null; }
       else { var m = S.incMonth || L.toJalali(today()); S.incMonth = n === 0 ? null : L.addJMonth(m.jy, m.jm, n); }
       render(); return;
     case 'save-rate': return saveRate();
@@ -1377,6 +1632,7 @@ document.addEventListener('submit', function (e) {
   else if (e.target.id === 'pf') savePayment(e.target);
 });
 document.addEventListener('input', function (e) {
+  if (e.target.id === 'clq') { S.clientQ = e.target.value; filterClients(); return; }
   var el = e.target; if (!el.classList || !el.classList.contains('money-in')) return;
   var dg = L.toEnDigits(el.value).replace(/\D/g, '').replace(/^0+/, '').slice(0, 12);
   el.value = dg ? money(+dg) : '';
@@ -1387,6 +1643,7 @@ document.addEventListener('input', function (e) {
   document.addEventListener(ev, function (e) {
     var f = e.target.form; if (!f) return;
     if (e.target.id === 'cq' && ev === 'input') { f.elements.client.value = ''; clientOpts(f, true); }
+    if (f.id === 'sf' && (e.target.closest('.tp') || e.target.name === 'minutes')) { f.dataset.touched = '1'; var un = $('#sf-usual', f); if (un) un.textContent = ''; }
     if (f.id === 'sf') sessionPreview(f); else if (f.id === 'vf') vacationPreview(f);
     else if (f.id === 'if') invoicePreview(f); else if (f.id === 'pf') paymentPreview(f);
   });
@@ -1426,7 +1683,7 @@ function init() {
     if (S.settings.reminderTemplate === L.OLD_TEMPLATE_V1) { S.settings.reminderTemplate = L.DEFAULT_TEMPLATE; puts.settings = [S.settings]; }
     if (Object.keys(puts).length) return commit(puts).then(function () { storePayments(mig); });
   }).then(extendSeries).then(function () {
-    render(); showLock(); requestPersist();
+    S.scrollTl = true; render(); showLock(); requestPersist();
   }).catch(function (e) {
     $('#main').innerHTML = '<p class="empty">باز کردن پایگاه داده ممکن نشد: ' + esc(e && e.message || e) + '</p>';
   });
