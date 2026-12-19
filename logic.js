@@ -26,7 +26,7 @@
   }
   function money(n) {
     var neg = n < 0;
-    var s = String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '٬');
+    var s = String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return (neg ? '−' : '') + faNum(s);
   }
 
@@ -272,6 +272,60 @@
     return changed;
   }
 
+
+  /* ---------- درآمد ---------- */
+  function isPast(s, nowMs) { return sessionUtc(s) + s.minutes * 60000 <= (nowMs == null ? Date.now() : nowMs); }
+  // درآمد کسب‌شده در بازه‌ی [from, to] بر پایه‌ی تاریخ جلسه و تومانِ تعرفه.
+  // سهمیه‌ی غیبت روی کل درمان حساب می‌شود، نه فقط داخل بازه.
+  function incomeSummary(sessions, from, to, nowMs) {
+    var abs = computeAbsences(sessions);
+    var t = { held: 0, minutes: 0, earned: 0, chargedAbs: 0, freeAbs: 0, pending: 0, pendingAmount: 0, upcoming: 0, upcomingAmount: 0, byClient: {} };
+    sessions.forEach(function (s) {
+      if (s.date < from || s.date > to) return;
+      var c = t.byClient[s.clientId] || (t.byClient[s.clientId] = { held: 0, minutes: 0, earned: 0, chargedAbs: 0, freeAbs: 0, pending: 0 });
+      var ci = chargeInfo(s, abs);
+      if (s.status === 'held') { t.held++; t.minutes += s.minutes; t.earned += s.amount; c.held++; c.minutes += s.minutes; c.earned += s.amount; }
+      else if (ci.kind === 'charged') { t.chargedAbs++; t.earned += s.amount; c.chargedAbs++; c.earned += s.amount; }
+      else if (ci.kind === 'free' || ci.kind === 'forgiven') { t.freeAbs++; c.freeAbs++; }
+      else if (isPast(s, nowMs)) { t.pending++; t.pendingAmount += s.amount; c.pending++; }
+      else { t.upcoming++; t.upcomingAmount += s.amount; }
+    });
+    return t;
+  }
+  function jMonthRange(jy, jm) { return [fromJalali(jy, jm, 1), fromJalali(jy, jm, jMonthLength(jy, jm))]; }
+  function addJMonth(jy, jm, n) { var t = jy * 12 + (jm - 1) + n; return { jy: Math.floor(t / 12), jm: t % 12 + 1 }; }
+
+  /* ---------- پشتیبان ---------- */
+  var BACKUP_STORES = ['clients', 'sessions', 'series', 'invoices', 'payments'];
+  function buildBackup(st, nowMs) {
+    var data = { settings: (st.settings ? [st.settings] : []).map(function (x) {
+      var c = {}; Object.keys(x).forEach(function (k) { if (k !== 'pinHash' && k !== 'pinSalt') c[k] = x[k]; }); return c;
+    }) };
+    BACKUP_STORES.forEach(function (k) { data[k] = st[k] || []; });
+    return { app: 'daftar-jalasat', format: 1, exportedAt: nowMs == null ? Date.now() : nowMs, data: data };
+  }
+  function validateBackup(o) {
+    if (!o || o.app !== 'daftar-jalasat' || !o.data || typeof o.data !== 'object') return { ok: false, error: 'این فایل، پشتیبان دفتر جلسات نیست.' };
+    var d = o.data;
+    if (d.settings != null && !Array.isArray(d.settings)) return { ok: false, error: 'بخش تنظیمات فایل خراب است.' };
+    for (var i = 0; i < BACKUP_STORES.length; i++) {
+      var k = BACKUP_STORES[i];
+      if (d[k] != null && !Array.isArray(d[k])) return { ok: false, error: 'بخش ' + k + ' فایل خراب است.' };
+    }
+    var cids = {}, clients = d.clients || [], sessions = d.sessions || [];
+    for (i = 0; i < clients.length; i++) {
+      var c = clients[i];
+      if (!c || typeof c.id !== 'string' || typeof c.name !== 'string' || typeof c.tz !== 'string') return { ok: false, error: 'اطلاعات یک مراجع ناقص است.' };
+      cids[c.id] = 1;
+    }
+    for (i = 0; i < sessions.length; i++) {
+      var s = sessions[i];
+      if (!s || typeof s.id !== 'string' || !cids[s.clientId] || !/^\d{4}-\d\d-\d\d$/.test(s.date) || !/^\d\d:\d\d$/.test(s.time) ||
+        !(s.minutes > 0) || !(s.amount >= 0) || !STATUS[s.status]) return { ok: false, error: 'اطلاعات یک جلسه ناقص یا نامعتبر است.' };
+    }
+    return { ok: true, counts: { clients: clients.length, sessions: sessions.length }, exportedAt: o.exportedAt };
+  }
+
   /* ---------- پیام یادآوری ---------- */
   var OLD_TEMPLATE_V1 = 'سلام، وقت بخیر\nیادآوری جلسه: {روز} {تاریخ}، ساعت {ساعت} به وقت شما.\nلینک جلسه: {لینک}';
   var DEFAULT_TEMPLATE = 'سلام، وقت بخیر\nیادآوری جلسه: {روز} {تاریخ} ({تاریخ_میلادی})، ساعت {ساعت} به وقت شما.\nلینک جلسه: {لینک}';
@@ -300,6 +354,7 @@
     dstShift: dstShift, clientLocal: clientLocal, fmtOffset: fmtOffset,
     isAbsence: isAbsence, bySortKey: bySortKey, computeAbsences: computeAbsences, chargeInfo: chargeInfo,
     quotaStatus: quotaStatus, seriesDates: seriesDates, buildSeriesSessions: buildSeriesSessions,
-    repriceFuture: repriceFuture, reminderText: reminderText
+    repriceFuture: repriceFuture, reminderText: reminderText, isPast: isPast, incomeSummary: incomeSummary,
+    jMonthRange: jMonthRange, addJMonth: addJMonth, buildBackup: buildBackup, validateBackup: validateBackup
   };
 });
